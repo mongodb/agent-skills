@@ -261,7 +261,7 @@ Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered out
 | 402 error on start | No billing configured | Do NOT retry. Add payment method in Atlas → Billing. Use `sp.process()` in mongosh as free alternative |
 | "processor must be stopped" | Tried to modify running processor | `manage` → `stop-processor` first |
 | bootstrapServers format | Passed as array instead of string | Use comma-separated string: `"broker1:9092,broker2:9092"` |
-| "must choose at least one role" | Cluster connection without `dbRoleToExecute` | Defaults to `readWriteAnyDatabase` — or specify custom role |
+| "must choose at least one role" | Cluster connection without `dbRoleToExecute` | Defaults to `readWriteAnyDatabase` — prefer a narrower custom role scoped to what the pipeline reads and writes |
 | "No cluster named X" | Cluster doesn't exist in project | `atlas-list-clusters` to verify |
 | IAM role ARN not found | ARN not registered in project | Register via Atlas → Cloud Provider Access |
 | dataProcessRegion format | Wrong region format | See region table above. If unsure, inspect an existing workspace |
@@ -287,6 +287,7 @@ Before creating a processor, verify:
 ### Pipeline Validation
 - [ ] Stage and field names were checked against the stage's docs page
 - [ ] Pipeline starts with `$source` and ends with `$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction` (async)
+- [ ] **CRITICAL**: Present each sink target to the user before deploy: the `db.coll` a `$merge` writes to (and its `whenMatched` mode), the topic for `$emit`, the bucket/path for `$iceberg`, the endpoint for `$https`. If the target collection already holds data, state what `whenMatched` will do to it (replace, merge, or delete) and confirm
 - [ ] No `$$NOW` or `$$CURRENT` in the pipeline
 - [ ] Kafka `$source` includes a `topic` field
 - [ ] Kafka `$source` with windowed pipeline includes `partitionIdleTimeout` (prevents windows from stalling on idle partitions)

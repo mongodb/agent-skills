@@ -164,14 +164,14 @@ Use `atlas-streams-discover` → `action: "get-networking"` to list available Pr
 {
   "clusterName": "my-atlas-cluster",
   "dbRoleToExecute": {
-    "role": "readWriteAnyDatabase",
-    "type": "BUILT_IN"
+    "role": "<custom-role-scoped-to-source-and-sink-dbs>",
+    "type": "CUSTOM"
   }
 }
 ```
 `clusterName` is **required** — must be a cluster in the same project (use `atlas-list-clusters` to verify).
 
-`dbRoleToExecute` defaults to `{role: "readWriteAnyDatabase", type: "BUILT_IN"}` if not provided.
+`dbRoleToExecute` defaults to `{role: "readWriteAnyDatabase", type: "BUILT_IN"}` if not provided. That default is broader than most pipelines need — prefer the narrowest role that covers what the pipeline reads and writes (a custom role scoped to the source and sink databases), rather than silently accepting the broad default.
 
 Optional: `clusterGroupId` (if cluster is in a different project — requires cross-project access to be enabled at the org level).
 
@@ -207,7 +207,7 @@ Required IAM policy permissions: `s3:ListBucket`, `s3:GetObject`, `s3:PutObject`
 {
   "url": "https://api.example.com/webhook",
   "headers": {
-    "Authorization": "Bearer token123"
+    "Authorization": "Bearer <token>"
   }
 }
 ```
@@ -234,7 +234,7 @@ Store all API authentication in the connection config headers, not in the proces
 
 **OAuth 2.0 (pre-obtained token):**
 ```json
-{"url": "https://api.example.com", "headers": {"Authorization": "Bearer oauth-access-token"}}
+{"url": "https://api.example.com", "headers": {"Authorization": "Bearer <oauth-access-token>"}}
 ```
 
 ### AWSKinesisDataStreams

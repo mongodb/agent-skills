@@ -41,28 +41,28 @@ If Total Parallelism ≤ 64:  → SP50 (max 64)
 
 **Simple pipeline (all parallelism = 1):**
 ```
-$source:    parallelism = 1  (does not count)
-$match:     parallelism = 1  (does not count)
-$merge:     parallelism = 1  (does not count)
+$source     parallelism = 1  (does not count)
+$match      parallelism = 1  (does not count)
+$merge      parallelism = 1  (does not count)
 
 Total = 0 → SP2
 ```
 
 **Medium pipeline:**
 ```
-$source:    parallelism = 1  (does not count)
-$match:     parallelism = 1  (does not count)
-$lookup:    parallelism = 4  (counts as 3)
-$merge:     parallelism = 4  (counts as 3)
+$source     parallelism = 1  (does not count)
+$match      parallelism = 1  (does not count)
+$lookup     parallelism = 4  (counts as 3)
+$merge      parallelism = 4  (counts as 3)
 
 Total = 3 + 3 = 6 → SP10 (max 8)
 ```
 
 **Complex pipeline:**
 ```
-$source:    parallelism = 1  (does not count)
-$https:     parallelism = 6  (counts as 5)
-$merge:     parallelism = 8  (counts as 7)
+$source     parallelism = 1  (does not count)
+$https      parallelism = 6  (counts as 5)
+$merge      parallelism = 8  (counts as 7)
 
 Total = 5 + 7 = 12 → SP30 (max 16)
 ```

@@ -34,7 +34,7 @@ Not exhaustive: these are the stages this file has examples for. The [stages ind
 |----------|--------|-------|
 | **Source** (1, required) | `$source` | Must be first. One per pipeline. |
 | **Stateless Processing** | `$match`, `$project`, `$addFields`, `$unset`, `$unwind`, `$replaceRoot`, `$redact` | No state or memory overhead. Place `$match` first to reduce volume. |
-| **Enrichment** | `$lookup`, `$https`, `$externalFunction` (sync/async) | I/O-bound. Use `parallelism` for throughput. `$https` and `$externalFunction` can be mid-pipeline enrichment OR terminal sink. For sinks: `$https` sends to webhooks/APIs, `$externalFunction` requires `execution: "async"`. |
+| **Enrichment** | `$lookup`, `$https`, `$externalFunction` (sync/async) | I/O-bound. Use `parallelism` for throughput. `$https` and `$externalFunction` can be mid-pipeline enrichment OR terminal sink. For sinks: `$https` writes each document to the endpoint of its Https connection (a webhook or API), `$externalFunction` requires `execution: "async"`. |
 | **Validation** | `$validate` | Schema enforcement. Place early to catch bad data before expensive stages. |
 | **Stateful/Window** | `$tumblingWindow`, `$hoppingWindow`, `$sessionWindow` | Accumulates state in memory. Monitor `memoryUsageBytes`. |
 | **Custom Code** | `$function` | JavaScript UDFs. Requires SP30+. |
@@ -238,10 +238,12 @@ Create the DataCatalog connection first (see [connection-configs.md](connection-
 }}
 ```
 
-When used as a **final sink stage**, `$https` sends processed documents to an external HTTP endpoint. Unlike mid-pipeline usage (which enriches documents with API responses), sink usage doesn't expect a response to merge back into the document. Useful for:
-- Sending data to webhooks
-- Posting to external APIs
-- Triggering external systems
+When used as a **final sink stage**, `$https` forwards each processed document out through its Https connection, one request per document. Unlike mid-pipeline usage (which enriches documents with API responses), sink usage doesn't expect a response to merge back into the document. Typical targets:
+- Webhook receivers
+- External REST APIs
+- External systems that act on each event
+
+The destination is the `url` of the Https connection named in `connectionName`, so confirm with the user that the connection points where they intend, and `$project` away any fields that endpoint should not receive.
 
 ### $externalFunction as Sink (Lambda async)
 ```json

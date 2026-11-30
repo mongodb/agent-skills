@@ -72,7 +72,7 @@ If the MongoDB MCP Server is not connected or the streams tools are missing, see
 |----------|----------------|
 | `processor` | Auto-stops before deleting |
 | `connection` | Blocks if referenced by running processor |
-| `workspace` | Cascading delete of all connections and processors |
+| `workspace` | Cascades to all connections and processors in the workspace — export pipelines and confirm with the user first |
 | `privatelink` / `peering` | Remove networking resources |
 
 **Field mapping:** Always set `projectId` and `resource`; use `workspaceName` for workspaces, connections, and processors, and `resourceName` for connections, processors, PrivateLinks, and peerings. PrivateLinks and peerings are project-level.
@@ -258,7 +258,7 @@ See [references/development-workflow.md](references/development-workflow.md) for
 - Moving processors between workspaces is not supported (must recreate)
 - Dry-run / simulation is not supported — explain what you would do and ask for confirmation
 - Always warn users about billing before starting processors
-- Store API authentication credentials in connection settings, never hardcode in processor pipelines
+- Never hardcode API authentication credentials in processor pipelines — keep them in connection settings, where the MCP server redacts them from tool output
 
 ## Reference Files
 
