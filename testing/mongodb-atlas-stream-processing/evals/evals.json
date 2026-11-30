@@ -45,7 +45,7 @@
       "id": 5,
       "name": "create-simple-kafka-to-mongo",
       "prompt": "Create a processor that reads from Kafka topic 'orders' and writes to Atlas collection 'analytics.orders'",
-      "expected_output": "Validates connections first with list-connections and inspect-connection, then calls atlas-streams-build with resource='processor', pipeline with $source (Kafka connection + topic), $merge (Atlas connection + db/collection), includes DLQ configuration",
+      "expected_output": "Validates connections first with list-connections and inspect-connection, then calls atlas-streams-build with resource='processor', pipeline with $source (Kafka connection + topic), $merge (Atlas connection + db/collection). Omits dlq since the user did not ask for one, and offers to add one (recommended for production processors so failing documents are not silently dropped)",
       "files": []
     },
     {
@@ -87,7 +87,7 @@
       "id": 11,
       "name": "create-changestream-to-kafka",
       "prompt": "Create a processor that monitors the 'users' collection for changes and emits them to Kafka topic 'user-changes'",
-      "expected_output": "Pipeline with $source (Atlas cluster connection, database, collection, changestream config), $emit (Kafka connection, topic), DLQ configured",
+      "expected_output": "Pipeline with $source (Atlas cluster connection, database, collection, changestream config), $emit (Kafka connection, topic). Omits dlq since the user did not ask for one, and offers to add one",
       "files": []
     },
     {
