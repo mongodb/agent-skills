@@ -128,11 +128,11 @@ This is a partial list. If unsure, inspect an existing workspace with `atlas-str
 ### Kafka
 ```json
 {
-  "bootstrapServers": "broker1:9092,broker2:9092",
+  "bootstrapServers": "<kafka-broker-1>:9092,<kafka-broker-2>:9092",
   "authentication": {
     "mechanism": "SCRAM-256",
-    "username": "my-user",
-    "password": "my-password"
+    "username": "<kafka-username>",
+    "password": "<kafka-password>"
   },
   "security": {
     "protocol": "SASL_SSL"
@@ -327,7 +327,20 @@ Available sample formats: `sample_stream_solar` (default, auto-created when `inc
 
 PrivateLink is supported for Kafka, S3, Kinesis, and Azure EventHub connections. Create a project-level PrivateLink first, then reference it in the connection's `networking.access` config.
 
-**Step 1: Create project-level PrivateLink** via `atlas-streams-build` resource='privatelink':
+**Step 1: Create project-level PrivateLink** via `atlas-streams-build` resource='privatelink'. The vendor settings go inside the `privateLinkConfig` wrapper (a flat payload fails validation) — complete call shape:
+
+```json
+{
+  "resource": "privatelink",
+  "privateLinkConfig": {
+    "provider": "AWS",
+    "vendor": "CONFLUENT",
+    "dnsDomain": "<confluent-dns-domain>",
+    "dnsSubDomain": []
+  }
+}
+```
+
 
 | Provider | Vendor | Required privateLinkConfig fields |
 |----------|--------|----------------------------------|

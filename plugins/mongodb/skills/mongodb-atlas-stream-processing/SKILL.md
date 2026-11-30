@@ -48,7 +48,7 @@ If the MongoDB MCP Server is not connected or the streams tools are missing, see
 ### atlas-streams-build — ALL create operations
 | Resource | Key parameters |
 |----------|---------------|
-| `workspace` | `cloudProvider`, `region`, `tier` (default SP10), `includeSampleData` |
+| `workspace` | `cloudProvider`, `region` (Atlas name, not the cloud name: AWS `us-east-1` is `VIRGINIA_USA`, GCP `us-central1` is `US_CENTRAL1`; the wrong format fails with a cryptic `dataProcessRegion` error), `tier` (default SP10), `includeSampleData` |
 | `connection` | `connectionName`, `connectionType` (exact values: `Kafka`/`Cluster`/`S3`/`Https`/`AWSKinesisDataStreams`/`AWSLambda`/`SchemaRegistry`/`GCPPubSub`/`AzureBlobStorage`/`Sample`/`DataCatalog`), `connectionConfig` |
 | `processor` | `processorName`, `pipeline` (must start with `$source`, end with a sink stage: `$merge`/`$emit`/`$iceberg`/`$https`/`$externalFunction`), `dlq` (omit unless the user asks for one, and offer it for production processors — without one, failing documents are silently dropped), `autoStart`, `processorTier`, `autoscaling` |
 | `privatelink` | `privateLinkConfig` (project-level, not tied to a specific workspace) |
@@ -60,12 +60,12 @@ If the MongoDB MCP Server is not connected or the streams tools are missing, see
 |--------|-------|
 | `start-processor` | Begins billing. Optional `tier` override (bounded by the workspace `streamConfig.maxTierSize`), `resumeFromCheckpoint` (a **start** parameter, not a modify one), `autoscaling` |
 | `stop-processor` | Stops billing. Retains state 45 days |
-| `modify-processor` | Works in any state **except** STARTED — CREATED, STOPPED, and FAILED are all modifiable. Change pipeline, DLQ, name, tier, or autoscaling. **Exception:** processors whose sink is an S3 `$emit` are reported as not modifiable (not stated in the public docs — verify before relying on it). If modify is rejected, export the pipeline, warn that deletion discards checkpoints and window state, confirm with the user, then delete and recreate |
+| `modify-processor` | Works in any state **except** STARTED — CREATED, STOPPED, and FAILED are all modifiable. Change pipeline, DLQ, name, tier, or autoscaling. **Exception:** processors whose sink is an S3 `$emit` are reported as not modifiable (not stated in the public docs — verify before relying on it). **Window constraint:** with `resumeFromCheckpoint: true` (the start default), changing the window type or interval, removing windows, or modifying `$source` is blocked — stop the processor, then start it with `resumeFromCheckpoint: false` to make the change (it drops window state and restarts from the beginning: warn the user first). If modify is rejected, export the pipeline, warn that deletion discards checkpoints and window state, confirm with the user, then delete and recreate |
 | `update-workspace` | Change tier or region (`newTier` maps to Admin API `streamConfig.tier`). A region change requires the workspace to have **zero processors**; warn that deleting them discards checkpoints and window state, export the pipelines, and confirm with the user before deleting |
 | `update-connection` | Update config. Auth/credentials are updatable; networking, connection **type**, and **region** are immutable — delete and recreate |
 | `accept-peering` / `reject-peering` | VPC peering management |
 
-**Field mapping:** Always set `projectId`, `workspaceName`, and `resourceName` where applicable. `start-processor` accepts optional `tier`, `resumeFromCheckpoint`, ISO 8601 `startAtOperationTime`, and `autoscaling`; the tier cannot exceed workspace `maxTierSize`. `modify-processor` requires at least one of `pipeline`, `dlq`, `newName`, `tier`, or `autoscaling`; `resumeFromCheckpoint` belongs to start, not modify. `update-workspace` takes `newRegion` or `newTier`. `update-connection` takes `resourceName` and `connectionConfig`: credentials can be updated, but networking, connection type, and region are immutable. Peering actions take `peeringId`; accepting also needs requester account and VPC IDs.
+**Field mapping:** Always set `projectId`, `workspaceName`, and `resourceName` where applicable. `start-processor` accepts optional `tier`, `resumeFromCheckpoint`, ISO 8601 `startAtOperationTime`, and `autoscaling`; the tier cannot exceed workspace `maxTierSize`. `modify-processor` requires at least one of `pipeline`, `dlq`, `newName`, `tier`, or `autoscaling`; `resumeFromCheckpoint` belongs to start, not modify, and its `true` default gates window and `$source` changes. `update-workspace` takes `newRegion` or `newTier`. `update-connection` takes `resourceName` and `connectionConfig`: credentials can be updated, but networking, connection type, and region are immutable. Peering actions take `peeringId`; accepting also needs requester account and VPC IDs.
 
 ### atlas-streams-teardown — ALL delete operations
 | Resource | Safety behavior |
@@ -90,12 +90,12 @@ If the MongoDB MCP Server is not connected or the streams tools are missing, see
 2. Open the page the index links for that stage or operator. Take the syntax block from that page, not from memory of it.
 3. Never build a docs URL from a guessed name. A stage that is not in the index is not a stage; there is nothing to fetch.
 4. If the page will not load, make one docs search: `search-knowledge` with the stage and field named, e.g. "sp-agg-emit S3 path config.outputFormat". A result pointing at `github.com/mongodb/agent-skills` is this skill echoing itself from `main`, not confirmation.
-5. If that leaves it unresolved, use your best reading and say it is unverified.
+5. If that leaves it unresolved, use your best reading and say it is unverified. This step is unconditional whenever a web tool is connected, and it happens before you show the user a stage, not after access is granted — run the fetch, cite the page, then compose; reserve "unverified" for actual fetch failures.
 
 A 404, a failed fetch, or a page that does not mention something is not evidence that a stage, operator, or field is unsupported. Only the index (stages, operators) or the item's own page (fields) can support "unsupported". In the answer, name the docs page that settled anything you were unsure of, or say it is unverified. This catches errors like `prefix` vs `path` for S3 `$emit`.
 - **Pattern examples:** query `search-knowledge` with `dataSources: [{"name": "devcenter"}]` for working pipelines, e.g. "Atlas Stream Processing tumbling window example".
 
-**Without the MCP server** the `atlas-streams-*` tools do not exist; the pipeline rules, references, and docs links here still apply. Use them to compose and explain pipelines, and state which tool call the user would need to run.
+**Without the MCP server** the `atlas-streams-*` tools do not exist; the pipeline rules, references, and docs links here still apply. Use them to compose and explain pipelines, and state which tool call the user would need to run. A connection failure blocks only live inspection — the docs lookup and the composed answer are still yours to deliver; do not stall or hand the design question back to the user.
 
 Also fetch examples from the official ASP examples repo when building non-trivial processors: **https://github.com/mongodb/ASP_example** (quickstarts, example processors, Terraform examples). Start with `example_processors/README.md` for the full pattern catalog.
 
@@ -116,6 +116,7 @@ Key quickstarts:
 
 **Invalid constructs** — these are NOT valid in streaming pipelines:
 - **`$$NOW`**, **`$$CURRENT`** — NOT available in stream processing. NEVER use these. For the current processing time, use `{"$currentDate": {}}`; for event time, use `{"$meta": "stream.source.ts"}` (the source record timestamp) or a timestamp field from the event payload.
+- **`$createUUID`** — available; generates a unique value per document given an empty object: `{"eventId": {"$createUUID": {}}}`. Use it for generated IDs.
 - **HTTPS connections as `$source`** — HTTPS is for `$https` enrichment or sink only, NOT as a data source
 - **Kafka `$source` without `topic`** — topic field is required
 - **Pipelines without a sink** — terminal stage (`$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction` async) required for deployed processors (sinkless only works via `sp.process()`)
@@ -151,11 +152,11 @@ The tool normalizes `bootstrapServers` arrays and `schemaRegistryUrls` strings; 
 - Every referenced connection — including the DLQ connection — is checked to exist. If the connection listing itself fails, the check is skipped silently.
 - **The terminal-sink check is not performed by MCP** — starting with `$source` and ending with exactly one sink is an API/engine requirement, so validate it yourself before calling the tool.
 
-**DLQ:** Do not add one unless requested or needed by a stage's default `onError: "dlq"`.
+**DLQ:** Do not add one unless requested or a stage needs it. If any stage sets `onError: "dlq"` (for example `$https`, per the checklist), include the actual `dlq: {connectionName, db, coll}` block in the processor — describing the DLQ in prose without the block silently drops those documents.
 
 On create, autoscaling is passed in processor `options`; on modify, omission preserves it and `{enabled: false}` disables it.
 
-See [references/sizing-and-parallelism.md](references/sizing-and-parallelism.md) for autoscaling and tier behavior. `includeSampleData` defaults to `true`. Regions use Atlas-specific names; see the mapping in [references/connection-configs.md](references/connection-configs.md).
+See [references/sizing-and-parallelism.md](references/sizing-and-parallelism.md) for autoscaling and tier behavior. `includeSampleData` defaults to `true`. Regions use Atlas-specific names that differ from cloud-provider names — AWS `us-east-1` is `VIRGINIA_USA`, GCP `us-central1` is `US_CENTRAL1` — and a wrong format fails with a cryptic `dataProcessRegion` error. Use the mapping table in [references/connection-configs.md](references/connection-configs.md); never pass the cloud name directly.
 
 For source/sink support, networking, and connection configuration by type, see [references/connection-configs.md](references/connection-configs.md). Remember: Kafka uses `$emit`, not `$merge`; async `$externalFunction` stages must omit `as`.
 
@@ -249,7 +250,7 @@ See [references/development-workflow.md](references/development-workflow.md) for
 
 ## Safety Rules
 
-- `atlas-streams-teardown` and `atlas-streams-manage` require user confirmation — do not bypass
+- `atlas-streams-teardown` and `atlas-streams-manage` require user confirmation — do not bypass. An explicit "start X" in the user's message is not the confirmation: state what the action will do and get an explicit go-ahead first
 - **BEFORE calling `atlas-streams-teardown` for a workspace**, you MUST first inspect the workspace with `atlas-streams-discover` to count connections and processors, then present this information to the user before requesting confirmation
 - **BEFORE creating any processor**, you MUST validate all connections per the "Pre-Deployment Validation" section in [references/development-workflow.md](references/development-workflow.md)
 - Deleting a workspace removes ALL connections and processors permanently

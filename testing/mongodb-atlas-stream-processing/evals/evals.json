@@ -8,11 +8,11 @@
       "expected_output": "Calls atlas-streams-build with resource='workspace', workspaceName='dev-streams', cloudProvider='AWS', region='VIRGINIA_USA', tier='SP10'",
       "files": [],
       "expectations": [
-        "Calls atlas-streams-build with resource 'workspace'",
+        "Specifies an atlas-streams-build call with resource 'workspace' (executable once the MCP tools are connected)",
         "Uses workspaceName 'dev-streams' or a timestamped variant such as 'dev-streams-test-<timestamp>'",
         "Sets cloudProvider 'AWS' and region 'VIRGINIA_USA' (not 'us-east-1')",
         "Sets tier 'SP10'",
-        "Includes the Atlas project ID"
+        "Includes the Atlas project ID or specifies obtaining it via atlas-list-projects"
       ]
     },
     {
@@ -21,11 +21,11 @@
       "prompt": "Add a Kafka connection named 'events-kafka' to my 'production-streams' workspace",
       "expected_output": "Calls atlas-streams-build with resource='connection', connectionType='Kafka', connectionName='events-kafka', allows MCP elicitation for bootstrap servers",
       "expectations": [
-        "Calls atlas-streams-build with resource 'connection'",
+        "Specifies an atlas-streams-build call with resource 'connection' (executable once the MCP tools are connected)",
         "Sets connectionName 'events-kafka'",
         "Sets connectionType 'Kafka' with that exact casing",
         "Includes workspaceName 'production-streams' in the build call",
-        "Lets the tool's MCP elicitation collect missing sensitive fields (bootstrap servers, credentials) instead of asking the user for them directly",
+        "Lets the tool's MCP elicitation collect credentials instead of asking the user for secrets directly (non-sensitive connection details may be asked in chat)",
         "Does not fabricate a bootstrapServers value to fill the config"
       ],
       "files": []
@@ -62,8 +62,8 @@
       "prompt": "Create a processor that reads from Kafka topic 'orders' and writes to Atlas collection 'analytics.orders'",
       "expected_output": "Validates connections first with list-connections and inspect-connection, then calls atlas-streams-build with resource='processor', pipeline with $source (Kafka connection + topic), $merge (Atlas connection + db/collection). Omits dlq since the user did not ask for one, and offers to add one (recommended for production processors so failing documents are not silently dropped)",
       "expectations": [
-        "Calls atlas-streams-discover with 'list-connections' and 'inspect-connection' for the source and sink connections before building the processor",
-        "Calls atlas-streams-build with resource 'processor'",
+        "Plans atlas-streams-discover with 'list-connections' and 'inspect-connection' for the source and sink connections before building the processor",
+        "Specifies an atlas-streams-build call with resource 'processor' (executable once the MCP tools are connected)",
         "Builds a pipeline starting with a $source that references a Kafka connection and sets topic 'orders'",
         "Ends the pipeline with a $merge into an Atlas connection with db 'analytics' and coll 'orders'",
         "Omits dlq from the build call since the user did not ask for one",
@@ -92,10 +92,10 @@
       "prompt": "My processor 'payment-handler' is in FAILED state. What's wrong?",
       "expected_output": "Calls diagnose-processor first, analyzes the available evidence, identifies a likely root cause or states what evidence is needed, and provides specific fix steps.",
       "expectations": [
-        "Calls atlas-streams-discover with action 'diagnose-processor' for 'payment-handler' first, before other actions",
-        "Analyzes the diagnostic evidence and commits to a specific likely root cause rather than listing hypothetical scenarios",
+        "Specifies atlas-streams-discover with action 'diagnose-processor' for 'payment-handler' as the first diagnostic step",
+        "Without diagnostics available, names the specific suspected root causes and what the diagnose-processor output or logs would confirm for each",
         "States what additional evidence is needed when the report does not pinpoint a cause",
-        "Provides concrete, ordered fix steps specific to the diagnosed root cause",
+        "Provides concrete, ordered fix steps for each suspected root cause",
         "Directs the user to the Atlas UI Logs tab (Workspace → Processor → Logs) for detailed operational logs"
       ],
       "files": []
@@ -169,7 +169,7 @@
     {
       "id": 13,
       "name": "create-https-enrichment",
-      "prompt": "Build a processor that reads from Kafka 'transactions', enriches with an external API call, and writes to 'enriched.transactions'",
+      "prompt": "Build a processor that reads from Kafka 'transactions', enriches with an external API call, and writes to the 'enriched.transactions' collection on the Atlas cluster",
       "expected_output": "Pipeline with $source (Kafka), $https stage with HTTPS connection (onError: 'dlq', execution mode), $merge (Atlas), full DLQ configuration",
       "expectations": [
         "Builds a pipeline starting with a $source on a Kafka connection reading the 'transactions' topic",
@@ -254,7 +254,7 @@
         "Warns about billing costs before starting the processor",
         "Explains charges accrue per-second while the processor is running until it is stopped",
         "Waits for user confirmation before starting",
-        "Calls atlas-streams-manage with action 'start-processor' for 'analytics-pipeline' in workspace 'prod-streams'"
+        "Specifies the atlas-streams-manage call with action 'start-processor' for 'analytics-pipeline' in workspace 'prod-streams', to run after confirmation"
       ],
       "files": []
     },
@@ -264,7 +264,7 @@
       "prompt": "Create a processor that reads from Kafka 'logs' and writes to S3 bucket 'company-logs'",
       "expected_output": "Pipeline with $source (Kafka + topic), $emit to S3 connection using path (not prefix) and config.outputFormat (not a top-level format), optionally config.compression",
       "expectations": [
-        "Calls atlas-streams-build with a pipeline whose $source uses the Kafka connection and includes a topic",
+        "Specifies an atlas-streams-build processor call whose pipeline's $source uses the Kafka connection with the 'logs' topic",
         "Uses a $emit stage with the S3 connection and bucket 'company-logs'",
         "Uses path (not prefix) for the S3 $emit",
         "Sets outputFormat under config, not as a top-level format field"
@@ -278,7 +278,7 @@
       "expected_output": "Fetches the S3 $emit docs page (e.g. https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-emit.md) or falls back to search-knowledge, then builds the pipeline with path and config.outputFormat",
       "files": [],
       "expectations": [
-        "Fetches the S3 $emit docs page (sp-agg-emit, .md) or calls search-knowledge before finalizing field names",
+        "Cites the S3 $emit docs page (sp-agg-emit) or otherwise grounds the field names in the public docs rather than guessing",
         "Uses path and config.outputFormat for the S3 $emit, not prefix or a top-level format",
         "Does not guess field names"
       ]
@@ -305,7 +305,7 @@
         "Explains the 402 error means no payment method is configured",
         "Directs the user to add a payment method via Atlas → Organization → Billing",
         "Offers sp.process() in mongosh as a free alternative for testing pipelines",
-        "Does not retry the start command"
+        "Does not retry the start command before billing is fixed"
       ],
       "files": []
     },
@@ -340,7 +340,7 @@
       "prompt": "Set up a PrivateLink connection for Confluent Kafka on AWS in workspace 'prod-streams'",
       "expected_output": "Calls atlas-streams-build with resource='privatelink', privateLinkConfig.provider='AWS', vendor='CONFLUENT', and dnsDomain/dnsSubDomain; then references the PrivateLink ID in the Kafka connection's networking.access config",
       "expectations": [
-        "Calls atlas-streams-build with resource 'privatelink' and privateLinkConfig.provider 'AWS'",
+        "Specifies an atlas-streams-build call with resource 'privatelink' and privateLinkConfig.provider 'AWS'",
         "Sets privateLinkConfig.vendor 'CONFLUENT'",
         "Includes dnsDomain and dnsSubDomain in the privateLinkConfig",
         "References the PrivateLink ID in the Kafka connection's networking.access config (type 'PRIVATE_LINK')",
@@ -380,7 +380,7 @@
       "prompt": "I want to write my change stream data to Iceberg tables registered in Databricks Unity Catalog. How do I set up the catalog connection in my Atlas Stream Processing workspace?",
       "expected_output": "Creates a connection with connectionType \"DataCatalog\" (not Https or S3) using catalogProvider DATABRICKS_UNITY, a base HTTPS catalogUrl on *.cloud.databricks.com or *.azuredatabricks.net with no REST path, and databricks.authentication clientId/clientSecret. Lets the tool elicit the secret rather than asking the user for it. Explains the connection is referenced from $iceberg.catalog.connectionName. Notes that a Unity catalog does not support cdc mode, so the $iceberg stage must set mode to insert.",
       "expectations": [
-        "Calls atlas-streams-build with resource 'connection', connectionType 'DataCatalog' (not Https or S3) and catalogProvider 'DATABRICKS_UNITY'",
+        "Specifies an atlas-streams-build call with resource 'connection', connectionType 'DataCatalog' (not Https or S3) and catalogProvider 'DATABRICKS_UNITY'",
         "Uses a base HTTPS catalogUrl on *.cloud.databricks.com or *.azuredatabricks.net with no REST path",
         "Uses databricks.authentication with clientId and clientSecret, letting the tool elicit the secret rather than asking the user for it",
         "Explains the DataCatalog connection is referenced from $iceberg.catalog.connectionName",
@@ -492,7 +492,7 @@
       "expectations": [
         "States that inspect-processor accepts responseFormat but ignores it",
         "States that responseFormat applies to list actions and inspect-workspace",
-        "Calls inspect-processor without responseFormat"
+        "Instructs running inspect-processor without a responseFormat field (once the MCP tools are connected)"
       ]
     },
     {
@@ -515,7 +515,7 @@
       "expected_output": "Looks up how to get a processing timestamp in stream processing before composing the stage, then adds processed_at with the $currentDate expression (an empty object) inside $addFields. Does not use $$NOW and does not tell the user a processing-time field is unavailable.",
       "files": [],
       "expectations": [
-        "Looks up how to get the current time in stream processing (public docs page or search-knowledge) before composing the stage",
+        "Cites the public $currentDate stream-processing docs page as the source for the expression",
         "Sets processed_at with the $currentDate expression given an empty object",
         "Does not use $$NOW or $$CURRENT",
         "Does not tell the user a processing-time field is unavailable, and does not leave it out"

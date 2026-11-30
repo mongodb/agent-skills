@@ -126,6 +126,7 @@ After running `diagnose-processor`, match the symptoms to these patterns:
 - Commit to a specific root cause based on the evidence
 - Do NOT present a list of hypothetical scenarios
 - Provide concrete, ordered steps (e.g., "stop → modify pipeline to add partitionIdleTimeout → restart with resumeFromCheckpoint: false")
+- When `diagnose-processor` is blocked, denied, or inconclusive, do not stop at naming likely causes — walk the symptom → cause → fix table and deliver, for each cause, the fix AND the evidence (diagnose output field or log line) that would confirm it
 
 ## Contextual Factors
 

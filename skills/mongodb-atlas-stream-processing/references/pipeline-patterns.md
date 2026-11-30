@@ -384,6 +384,19 @@ Requires **SP30+ tier**. `body`: JavaScript function as string. `args`: array of
 
 ## Common Pipeline Patterns
 
+### Generated Fields (unique ID, processing time)
+```json
+[
+  {"$source": {"connectionName": "my-kafka", "topic": "orders"}},
+  {"$addFields": {
+    "eventId":   {"$createUUID": {}},
+    "processed_at": {"$currentDate": {}}
+  }},
+  {"$merge": {"into": {"connectionName": "my-atlas", "db": "analytics", "coll": "orders"}}}
+]
+```
+`$createUUID` generates a unique value per document (prefer it for IDs; a deterministic `$concat` of existing fields is a secondary option when consumers need idempotency). `{"$currentDate": {}}` stamps processing time — `$$NOW` is rejected.
+
 ### Array Normalization
 ```json
 [
