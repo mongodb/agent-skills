@@ -120,7 +120,8 @@ This is a partial list. If unsure, inspect an existing workspace with `atlas-str
 **Auto-normalization:**
 - `bootstrapServers` passed as array → auto-converted to comma-separated string
 - `schemaRegistryUrls` passed as string → auto-wrapped in array
-- Cluster `dbRoleToExecute` → auto-defaults to `{role: "readWriteAnyDatabase", type: "BUILT_IN"}` if omitted
+
+**Privilege default (not normalization):** if Cluster `dbRoleToExecute` is omitted, the tool silently substitutes a broad built-in role that grants read/write on every database in the cluster. Always pass `dbRoleToExecute` explicitly with a custom role scoped to the pipeline's source and sink databases (see [Cluster (Atlas)](#cluster-atlas)); do not rely on the default.
 
 ## connectionConfig by type
 
@@ -171,7 +172,7 @@ Use `atlas-streams-discover` → `action: "get-networking"` to list available Pr
 ```
 `clusterName` is **required** — must be a cluster in the same project (use `atlas-list-clusters` to verify).
 
-`dbRoleToExecute` defaults to `{role: "readWriteAnyDatabase", type: "BUILT_IN"}` if not provided. That default is broader than most pipelines need — prefer the narrowest role that covers what the pipeline reads and writes (a custom role scoped to the source and sink databases), rather than silently accepting the broad default.
+`dbRoleToExecute` defaults to a broad built-in role (read/write on every database in the cluster) if not provided. That default is broader than most pipelines need — prefer the narrowest role that covers what the pipeline reads and writes (a custom role scoped to the source and sink databases), rather than silently accepting the broad default.
 
 Optional: `clusterGroupId` (if cluster is in a different project — requires cross-project access to be enabled at the org level).
 
@@ -279,7 +280,7 @@ Required IAM policy permissions: `kinesis:ListShards`, `kinesis:SubscribeToShard
 - Tool elicitation will collect sensitive fields (password) — don't ask the user for these directly
 
 ### DataCatalog
-Iceberg catalog connection for `$iceberg` sinks. Pick one provider and supply only its settings block.
+Iceberg catalog connection for `$iceberg` sinks. Pick one provider and supply only its settings block. When your `$iceberg` stage uses a Unity catalog, it must set `mode: "insert"` — Unity does not support `cdc`.
 
 **Databricks Unity:**
 ```json

@@ -50,7 +50,7 @@ If the MongoDB MCP Server is not connected or the streams tools are missing, see
 |----------|---------------|
 | `workspace` | `cloudProvider`, `region`, `tier` (default SP10), `includeSampleData` |
 | `connection` | `connectionName`, `connectionType` (exact values: `Kafka`/`Cluster`/`S3`/`Https`/`AWSKinesisDataStreams`/`AWSLambda`/`SchemaRegistry`/`GCPPubSub`/`AzureBlobStorage`/`Sample`/`DataCatalog`), `connectionConfig` |
-| `processor` | `processorName`, `pipeline` (must start with `$source`, end with a sink stage: `$merge`/`$emit`/`$iceberg`/`$https`/`$externalFunction`), `dlq` (only when the user asks for one), `autoStart`, `processorTier`, `autoscaling` |
+| `processor` | `processorName`, `pipeline` (must start with `$source`, end with a sink stage: `$merge`/`$emit`/`$iceberg`/`$https`/`$externalFunction`), `dlq` (omit unless the user asks for one, and offer it for production processors — without one, failing documents are silently dropped), `autoStart`, `processorTier`, `autoscaling` |
 | `privatelink` | `privateLinkConfig` (project-level, not tied to a specific workspace) |
 
 **Field mapping:** Set `projectId` and only the fields for the selected resource: workspace (`workspaceName`, `cloudProvider`, `region`, `tier`); connection (`workspaceName`, `connectionName`, `connectionType`, `connectionConfig`); processor (`workspaceName`, `processorName`, `pipeline`, optional `dlq`, `autoStart`, `processorTier`, `autoscaling`); PrivateLink (`privateLinkConfig`, project-level; omit `workspaceName`). See the references for schemas and pipeline requirements.
@@ -144,7 +144,7 @@ See [references/pipeline-patterns.md](references/pipeline-patterns.md) for stage
 
 **Elicitation:** When creating connections, the build tool auto-collects missing sensitive fields (passwords, bootstrap servers) via MCP elicitation. Do NOT ask the user for these — let the tool collect them.
 
-The tool normalizes `bootstrapServers` arrays, `schemaRegistryUrls` strings, and Cluster `dbRoleToExecute`; Lambda and GCP Pub/Sub networking uses `publicPrivateNetworking`.
+The tool normalizes `bootstrapServers` arrays and `schemaRegistryUrls` strings; Lambda and GCP Pub/Sub networking uses `publicPrivateNetworking`. If Cluster `dbRoleToExecute` is omitted the tool silently substitutes a broad built-in role (read/write on every database in the cluster); always pass a custom role scoped to the pipeline's source and sink databases.
 
 **Pipeline validation at build time** (`atlas-streams-build` only):
 - The **first stage must be `$source`**, and pipelines containing `$$NOW`, `$$ROOT`, or `$$CURRENT` are rejected. (`$$CLUSTER_TIME` and `$$USER_ROLES` are not in this validator — the engine rejects them when the processor starts.)

@@ -111,7 +111,7 @@ With match behavior and parallelism:
 }}
 ```
 
-`whenMatched`: `replace`, `merge`, `delete` (via `$cond`). `whenNotMatched`: `insert`.
+`whenMatched`: `replace`, `merge`, `delete` (via `$cond`). `whenNotMatched`: `insert`, `discard`.
 
 Additive merge (append to arrays):
 ```json

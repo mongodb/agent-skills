@@ -261,7 +261,7 @@ Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered out
 | 402 error on start | No billing configured | Do NOT retry. Add payment method in Atlas → Billing. Use `sp.process()` in mongosh as free alternative |
 | "processor must be stopped" | Tried to modify running processor | `manage` → `stop-processor` first |
 | bootstrapServers format | Passed as array instead of string | Use comma-separated string: `"broker1:9092,broker2:9092"` |
-| "must choose at least one role" | Cluster connection without `dbRoleToExecute` | Defaults to `readWriteAnyDatabase` — prefer a narrower custom role scoped to what the pipeline reads and writes |
+| "must choose at least one role" | Cluster connection whose `dbRoleToExecute` has no `role` (if the field is omitted entirely, the tool silently substitutes a broad built-in role instead of erroring) | Set `dbRoleToExecute` to `{role: "<custom role scoped to the pipeline's source and sink databases>", type: "CUSTOM"}`. Do not resolve this by falling back to the broad built-in default. |
 | "No cluster named X" | Cluster doesn't exist in project | `atlas-list-clusters` to verify |
 | IAM role ARN not found | ARN not registered in project | Register via Atlas → Cloud Provider Access |
 | dataProcessRegion format | Wrong region format | See region table above. If unsure, inspect an existing workspace |
