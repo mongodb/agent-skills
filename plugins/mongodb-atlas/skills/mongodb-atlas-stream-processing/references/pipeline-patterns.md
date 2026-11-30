@@ -28,6 +28,8 @@ Always consult the official repo for the latest validated patterns before creati
 | `$emit` | Write to Kafka, Kinesis, or S3 | Output (required, last) |
 | `$iceberg` | Append to or update an Iceberg table registered in a catalog (SP10+) | Output (required, last) |
 
+Not exhaustive: these are the stages this file has examples for. The [stages index](https://www.mongodb.com/docs/atlas/atlas-stream-processing/stream-aggregation-stages.md) lists every supported stage.
+
 | Category | Stages | Rules |
 |----------|--------|-------|
 | **Source** (1, required) | `$source` | Must be first. One per pipeline. |
@@ -41,7 +43,7 @@ Always consult the official repo for the latest validated patterns before creati
 ## Invalid Constructs
 
 Do NOT use these in streaming pipelines:
-- `$$NOW`, `$$CURRENT` — not available in stream processing
+- `$$NOW`, `$$CURRENT` — not available in stream processing (use `{"$currentDate": {}}` for the processing time)
 - HTTPS connections as `$source` — HTTPS is for `$https` enrichment only
 - Kafka `$source` without `topic` — topic field is required
 - Pipelines without a sink — `$merge`/`$emit`/`$iceberg` required for deployed processors (sinkless only works via `sp.process()`)
