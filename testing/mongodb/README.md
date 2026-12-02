@@ -6,8 +6,8 @@
 
 | Question | Cases |
 | --- | --- |
-| For each routing-table row, does the agent hand off to the right child? | 1–7 |
-| Does it ask before installing a missing child, rather than install unasked or improvise? | 1–7 |
+| For each routing-table row, does the agent hand off to the right child? | 1–7, 31–32 |
+| Does it ask before installing a missing child, rather than install unasked or improvise? | 1–7, 31–32 |
 | After the user approves the install and the skills CLI fails, does it fetch the child from GitHub? | 26–27 |
 | Goal × Atlas CLI state → intended deployment? | 8–15 (`clean`), 17–18 (`existing`), 29 (`cli-missing`), 30 (`personal`) |
 | Existing `MONGODB_URI`, paid-org, or personal-org login → confirm, never create unasked? | 16–18, 30 |

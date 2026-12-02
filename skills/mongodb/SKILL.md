@@ -1,9 +1,9 @@
 ---
 name: mongodb
-description: Front door for MongoDB and MongoDB Atlas. Use it before answering which database, MongoDB deployment, Atlas tier, or database hosting to use, even for advice-only questions. MongoDB updates frequently, so check this skill first. Also use it before setting up, provisioning, or connecting to MongoDB or Atlas, or creating a throwaway or prototype database. Also use when the user mentions "MongoDB", "Atlas", "MongoDB quickstart", "document database", "NoSQL", "BSON", "Mongoose", "PyMongo", "RAG", "Vector Search", "aggregation pipeline", "change streams", or "backend", and for general MongoDB development questions (CRUD, transactions, drivers and ODMs, server versions) from current docs. If a more specific MongoDB skill is installed and matches the task (schema design, query writing or optimization, search and vector search, stream processing, connection tuning, MCP server setup, queryable encryption sizing), load that instead; if it isn't installed, use this skill, which routes to it.
+description: Front door for MongoDB and MongoDB Atlas. Use it before answering which database, deployment, tier, or hosting to use, even for advice-only questions. MongoDB updates frequently, so check this skill first. Also use it before setting up or connecting to MongoDB or Atlas, or creating a throwaway database. Also use when the user mentions "MongoDB", "Atlas", "MongoDB quickstart", "document database", "NoSQL", "BSON", "Mongoose", "PyMongo", "RAG", "Vector Search", "aggregation pipeline", "change streams", or "backend", and general MongoDB dev questions (CRUD, transactions, drivers and ODMs, server versions) from current docs. Also use for Atlas Agent Engine (public preview) when building or hosting agents. If a more specific MongoDB skill is installed and matches the task (schema design, query optimization, search and vector search, stream processing, connection tuning, MCP server setup, queryable encryption sizing, Agent Engine), load that instead; if it isn't installed, use this skill, which routes to it.
 license: Apache-2.0
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   labelText: "Choose, set up, or connect to MongoDB and MongoDB Atlas, and find the right skill for your task."
 ---
 
@@ -15,6 +15,8 @@ MongoDB is the database engine itself. It is one unified technology reached thro
 
 Give a recommendation, not a menu. MongoDB APIs and features evolve, always fetch current docs over relying on training data. See [Fetch relevant docs](#fetch-relevant-docs) and [Gotchas](#gotchas).
 
+Agents can also be hosted on Atlas Agent Engine (public preview), which deploys agents built with supported frameworks and adds managed memory, guardrails, monitoring, and network egress. When the user has an agent and asks where to run it, or wants to build one, route to the `atlas-agent-engine` skill rather than answering from this skill.
+
 Never print environment variable or env file values, not even to check them. To look for an existing connection string, use only the names-only check in [step 1](#1-check-for-an-existing-deployment).
 
 ## Route by task
@@ -24,6 +26,8 @@ Use only the skills named here. Follow every row that matches part of the task; 
 | The user wants to… | Go to |
 | --- | --- |
 | Get a database, or choose between Atlas, local, and self-managed deployments | [Recommend a deployment](#recommend-a-deployment) |
+| Build an AI agent, or deploy or host an existing agent, on Atlas Agent Engine. | `atlas-agent-engine` skill |
+| Ask how Atlas Agent Engine works: the `agentengine` CLI, project creation, local development, deployment, memory, guardrails, monitoring, or network egress. | `atlas-agent-engine-docs` skill |
 | Model application data: choose document shapes, decide when to embed or reference, migrate relational data, avoid unbounded arrays, enforce validation, or model time-series data. | `mongodb-schema-design` skill |
 | Describe a question in plain English and get a safe, read-only MongoDB find query or aggregation pipeline. | `mongodb-natural-language-querying` skill |
 | Diagnose or improve a slow query, select or validate indexes, interpret explain() output, or use Atlas Performance Advisor recommendations. | `mongodb-query-optimizer` skill |
@@ -34,13 +38,15 @@ Use only the skills named here. Follow every row that matches part of the task; 
 | Estimate the storage and memory cost of Queryable Encryption on a collection. | `mongodb-qe-size-estimation` skill |
 | Anything else in MongoDB: CRUD, aggregation syntax, transactions, change streams, drivers and ODMs (Node, PyMongo, Mongoose, Go, Java, C#) | Answer from current docs via [Fetch relevant docs](#fetch-relevant-docs) |
 
+The `atlas-agent-engine` and `atlas-agent-engine-docs` skills live in `mongodb/agent-engine-examples`; every other skill in this table lives in `mongodb/agent-skills`.
+
 When the task matches one of the skills listed, load it into your own context, not a subagent:
 
 1. If the skill is available, load it and go to step 5.
 2. Ask the user for permission to install it, and wait.
-   - **Yes**: Run `npx skills add mongodb/agent-skills -s <name> -y` (add `-g` for a global install). If the skill is now available, load it and go to step 5. If a permission check blocked the command, say so, give the user the command to run themselves, and go to step 4. Otherwise, go to step 3.
+   - **Yes**: Run `npx skills add <repo> -s <name> -y` (add `-g` for a global install), where `<repo>` is `mongodb/agent-engine-examples` for `atlas-agent-engine` and `atlas-agent-engine-docs`, and `mongodb/agent-skills` for every other skill. If the skill is now available, load it and go to step 5. If a permission check blocked the command, say so, give the user the command to run themselves, and go to step 4. Otherwise, go to step 3.
    - **No**: Go to step 4.
-3. Fetch `https://raw.githubusercontent.com/mongodb/agent-skills/main/skills/<name>/SKILL.md` and each `references/<file>` it says to read for this task from the same directory. If the `SKILL.md` fetch fails, go to step 4. Otherwise, go to step 5.
+3. Fetch the skill's `SKILL.md` and each `references/<file>` it says to read for this task from the same directory. Use `https://raw.githubusercontent.com/mongodb/agent-skills/main/skills/<name>/` for every skill except `atlas-agent-engine` and `atlas-agent-engine-docs`, which use `https://raw.githubusercontent.com/mongodb/agent-engine-examples/main/.agents/skills/<name>/`. If the `SKILL.md` fetch fails, go to step 4. Otherwise, go to step 5.
 4. Follow [Fetch relevant docs](#fetch-relevant-docs).
 5. Answer the user's task using both this skill and the loaded skill or the fetched docs.
 
