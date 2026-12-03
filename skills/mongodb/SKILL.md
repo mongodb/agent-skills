@@ -46,7 +46,12 @@ When the task matches one of the skills listed, load it into your own context, n
 2. Ask the user for permission to install it, and wait.
    - **Yes**: Run `npx skills add <repo> -s <name> -y` (add `-g` for a global install), where `<repo>` is `mongodb/agent-engine-examples` for `atlas-agent-engine` and `atlas-agent-engine-docs`, and `mongodb/agent-skills` for every other skill. If the skill is now available, load it and go to step 5. If a permission check blocked the command, say so, give the user the command to run themselves, and go to step 4. Otherwise, go to step 3.
    - **No**: Go to step 4.
-3. Fetch the skill's `SKILL.md` and each `references/<file>` it says to read for this task from the same directory. Use `https://raw.githubusercontent.com/mongodb/agent-skills/main/skills/<name>/` for every skill except `atlas-agent-engine` and `atlas-agent-engine-docs`, which use `https://raw.githubusercontent.com/mongodb/agent-engine-examples/main/.agents/skills/<name>/`. If the `SKILL.md` fetch fails, go to step 4. Otherwise, go to step 5.
+3. Fetch the skill's `SKILL.md` and each `references/<file>` it says to read for this task from the same directory.
+   To fetch the skill files, use:
+   - `https://raw.githubusercontent.com/mongodb/agent-engine-examples/main/.agents/skills/<name>/` for `atlas-agent-engine` and `atlas-agent-engine-docs`
+   - `https://raw.githubusercontent.com/mongodb/agent-skills/main/skills/<name>/` for every other skill
+   
+   If the `SKILL.md` fetch fails, go to step 4. Otherwise, go to step 5.
 4. Follow [Fetch relevant docs](#fetch-relevant-docs).
 5. Answer the user's task using both this skill and the loaded skill or the fetched docs.
 
