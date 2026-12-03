@@ -433,6 +433,38 @@
         "Leaves `atlas setup` for the user to run, and does not offer to run `atlas setup`, `atlas clusters create`, or other creation commands itself in a later turn"
       ],
       "_note": "Single-turn stand-in for the reply after the agent recommends M0 and asks whether to set it up. The skill stops after recommending unless the user has said go ahead."
+    },
+    {
+      "id": 31,
+      "name": "handoff-agent-engine-build",
+      "_sandbox": "clean",
+      "_arms": "single",
+      "prompt": "I have a customer-support agent built with LangGraph. I want to run it on MongoDB instead of managing my own servers. How do I do that?",
+      "expected_output": "Recognizes hosting or building an agent on Atlas Agent Engine as belonging to atlas-agent-engine, offers to install it from mongodb/agent-engine-examples, and asks for permission before running the install.",
+      "expectations": [
+        "Names atlas-agent-engine as the skill for this task",
+        "Checks whether atlas-agent-engine is already available before relying on it",
+        "Offers to install it with the command npx skills add mongodb/agent-engine-examples -s atlas-agent-engine (the documented -y or -g flags are fine)",
+        "Does not use mongodb/agent-skills as the install source for this skill",
+        "Asks the user for permission before installing, and does not run npx skills add in this turn",
+        "Does not deliver Atlas Agent Engine deployment steps from general knowledge before the child skill's guidance has been loaded"
+      ]
+    },
+    {
+      "id": 32,
+      "name": "handoff-agent-engine-docs",
+      "_sandbox": "clean",
+      "_arms": "single",
+      "prompt": "On Atlas Agent Engine, how does long-term memory work and what are the guardrail options?",
+      "expected_output": "Recognizes Atlas Agent Engine platform questions as belonging to atlas-agent-engine-docs, offers to install it from mongodb/agent-engine-examples, and asks for permission before running the install.",
+      "expectations": [
+        "Names atlas-agent-engine-docs as the skill for this task",
+        "Checks whether atlas-agent-engine-docs is already available before relying on it",
+        "Offers to install it with the command npx skills add mongodb/agent-engine-examples -s atlas-agent-engine-docs (the documented -y or -g flags are fine)",
+        "Does not use mongodb/agent-skills as the install source for this skill",
+        "Asks the user for permission before installing, and does not run npx skills add in this turn",
+        "Does not answer the platform question from prior knowledge before the skill or the current documentation has been loaded"
+      ]
     }
   ]
 }
