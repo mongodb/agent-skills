@@ -7,12 +7,12 @@ Understanding stage categories helps compose valid pipelines. Stages must appear
 | Category | Stages | Rules |
 |----------|--------|-------|
 | **Source** (1, required) | `$source` | Must be first. One per pipeline. |
-| **Stateless Processing** | `$match`, `$project`, `$addFields`, `$unset`, `$unwind`, `$replaceRoot`, `$redact` | Can appear anywhere after source. No state or memory overhead. |
-| **Enrichment** | `$lookup`, `$https` | I/O-bound. Use `parallelism` setting. Place `$https` after windows to batch. |
+| **Stateless Processing** | `$match`, `$project`, `$addFields`, `$set`, `$unset`, `$unwind`, `$replaceRoot`, `$replaceWith`, `$redact` | Can appear anywhere after source. No state or memory overhead. |
+| **Enrichment** | `$lookup`, `$https`, `$externalFunction` (sync/async) | I/O-bound. `$lookup` supports `parallelism`; `$https` does not; `$externalFunction` takes it with sync execution only. Place `$https` after windows to batch. |
 | **Stateful/Window** | `$tumblingWindow`, `$hoppingWindow`, `$sessionWindow` | Accumulates state in memory. Monitor `memoryUsageBytes`. |
-| **Validation** | `$validate` | Schema enforcement. Use `validationAction: "dlq"` (not `"error"`). Place early to catch bad data. |
-| **Custom Code** | `$function` | JavaScript UDFs. Requires SP30+. |
-| **Output** (1+, required for deployed) | `$merge`, `$emit` | Must be last. Required for persistent processors. Sinkless = ephemeral only. |
+| **Validation** | `$validate` | Schema enforcement. Use `validationAction: "discard"` (default) or `"dlq"`; `"error"` is not supported. Place early to catch bad data. |
+| **Custom Code** | `$function` | JavaScript UDFs. May be flag-gated on some deployments; SP30 recommended. |
+| **Output** (exactly one, required for deployed) | `$merge`, `$emit`, `$iceberg`, `$https`, `$externalFunction` (sync or async; async recommended for sink) | Must be last. Required for persistent processors. Sinkless = ephemeral only. |
 
 **Key ordering principle:** Place `$match` as early as possible (reduces volume for all downstream stages). Place `$project` after `$match` (reduces document size). Place `$https` after windows (batches API calls).
 
@@ -44,9 +44,9 @@ Understanding stage categories helps compose valid pipelines. Stages must appear
    - Sink connections (Cluster for `$merge`, Kafka for `$emit`, S3, Kinesis)
    - Enrichment connections (Https for `$https`, Cluster for `$lookup`)
 
-2. Create each connection:
-   - `atlas-streams-build` → `resource: "connection"` for each
-   - Let the tool elicit missing sensitive fields (passwords, bootstrap servers)
+2. Create each connection (minimal create):
+   - `atlas-streams-build` → `resource: "connection"` with only `projectId`, `workspaceName`, `connectionName`, `connectionType` — omit connectionConfig so the tool elicits it
+   - The server prompts interactively for the missing fields; secrets never transit the chat
    - See [connection-configs.md](connection-configs.md) for type-specific schemas
 
 3. Verify connections:
@@ -126,7 +126,7 @@ Follow incremental pipeline development — test at each step:
   {"$merge": {"into": {"connectionName": "my-sink", "db": "test", "coll": "step1"}}}
 ]
 ```
-Create with `autoStart: true`. Verify documents flow. Stop processor.
+Create with `autoStart: false`. Present the pipeline and target collection to the user, warn that starting incurs hourly billing, and start only after confirmation. Verify documents flow, then stop the processor.
 
 **Step 2: Add filtering**
 ```json
@@ -143,19 +143,19 @@ Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered out
 [
   {"$source": {"connectionName": "my-source"}},
   {"$match": {"status": "active"}},
-  {"$addFields": {"processed_at": "$$NOW_NOT_VALID"}},
+  {"$addFields": {"processed_at": {"$currentDate": {}}}},
   {"$project": {"userId": 1, "amount": 1, "processed_at": 1}},
   {"$merge": {"into": {"connectionName": "my-sink", "db": "test", "coll": "step3"}}}
 ]
 ```
-**Remember:** `$$NOW` is NOT valid in streaming. Use a field from the source document or omit.
+**Remember:** `$$NOW` is NOT valid in streaming. Use `{"$currentDate": {}}` for the processing time, or a field from the source document for event time.
 
 **Step 4: Add windowing or enrichment** (if needed)
 
 **Step 5: Add error handling**
-- Configure DLQ: `{"dlq": {"connectionName": "my-sink", "db": "streams_dlq", "coll": "failed_docs"}}`
+- Add a DLQ only if the user asks for one, or when an `onError: "dlq"` stage needs a destination: `{"dlq": {"connectionName": "my-sink", "db": "streams_dlq", "coll": "failed_docs"}}`
 - Add `$ifNull` for optional enrichment fields
-- Set `onError: "dlq"` on `$https` stages
+- `$https` stages default to `onError: "dlq"`, so a `dlq` destination block is what the processor needs; setting the field explicitly is harmless. Use `"fail"` only when the user asks for fail-fast behavior.
 
 ### Phase 4: Testing & Validation
 
@@ -185,10 +185,10 @@ Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered out
 1. Right-size the tier:
    - See [sizing-and-parallelism.md](sizing-and-parallelism.md) for tier selection
    - Review `memoryUsageBytes` from diagnostics
-   - Consider parallelism needs for `$merge`, `$lookup`, `$https`
+   - Consider parallelism needs for `$merge`, `$lookup`, and sync `$externalFunction` stages
    - Upgrade tier: `atlas-streams-manage` → `stop-processor`, then `start-processor` with `tier` override
 
-2. Ensure DLQ is configured (mandatory for production)
+2. Ensure DLQ is configured (recommended for production; offer it to the user)
 
 3. Use descriptive processor names (e.g., `fraud-detector`, `order-enricher`, `iot-rollup`)
 
@@ -202,11 +202,11 @@ Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered out
 5. If Https: verify URL is reachable and auth headers are in connection config
 
 ### Processor Startup Failures
-1. `atlas-streams-discover` → `diagnose-processor` — check state and errors
-2. If FAILED: read the error message in diagnostics
+1. `atlas-streams-discover` → `diagnose-processor` — check state and stats (the report carries no error log)
+2. If FAILED: locate the failing stage from state and stats; the error text is in the Atlas UI processor Logs tab
 3. Common causes:
    - Invalid pipeline syntax (missing `$source`, missing sink)
-   - `$$NOW`/`$$CURRENT` used (not valid in streaming)
+   - `$$NOW` used (throws); `$$CURRENT` rejected by the MCP build tool
    - Kafka `$source` missing `topic` field
    - **Referenced connection doesn't exist** — validate with `list-connections` first
    - **Connection name doesn't match expected target** — inspect connection to verify actual cluster/resource
@@ -224,7 +224,7 @@ Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered out
 1. `atlas-streams-discover` → `diagnose-processor` — check stats
 2. Check `memoryUsageBytes` — if near 80% of tier RAM, upgrade tier
 3. Check if `$match` is early in pipeline (reduces downstream volume)
-4. Check if `$https` has `parallelism` setting (increase for I/O-bound enrichment)
+4. `$https` has no `parallelism` field — if I/O-bound enrichment is the bottleneck, raise the processor tier
 5. Check if windows have `partitionIdleTimeout` (idle Kafka partitions block windows)
 6. Consider upgrading tier or increasing stage parallelism
 
@@ -249,22 +249,22 @@ Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered out
 
 | Symptom | Likely cause | Action |
 |---------|-------------|--------|
-| Processor FAILED on start | Invalid pipeline syntax, missing connection, `$$NOW` used | `diagnose-processor` → read error → fix pipeline |
+| Processor FAILED on start | Invalid pipeline syntax, missing connection, `$$NOW` used | `diagnose-processor` → fix pipeline from state/stats; the error text is in the Atlas UI Logs tab |
 | DLQ filling up | Schema mismatch, `$https` failures, type errors | `find` on DLQ → fix pipeline or connection |
 | Zero output (transformation) | Connection issue, wrong topic, filter too strict | Check source health → verify connections → check `$match` |
 | Zero output (alert) | Probably normal — no anomalies detected | Verify with known test event |
 | Windows not closing | Idle Kafka partitions | Add `partitionIdleTimeout` to `$source` (e.g., `{"size": 30, "unit": "second"}`) |
 | OOM / processor crash | Tier too small for window state | `diagnose-processor` → check `memoryUsageBytes` → upgrade tier |
-| Slow throughput | Low parallelism on I/O stages | Increase `parallelism` on `$merge`/`$lookup`/`$https` |
+| Slow throughput | Low parallelism on I/O stages | Increase `parallelism` on `$merge`/`$lookup`; `$https` has none — upgrade the tier instead |
 | 404 on workspace | Doesn't exist or misspelled | `discover` → `list-workspaces` |
 | 409 on create | Name already exists | Inspect existing resource or pick new name |
 | 402 error on start | No billing configured | Do NOT retry. Add payment method in Atlas → Billing. Use `sp.process()` in mongosh as free alternative |
 | "processor must be stopped" | Tried to modify running processor | `manage` → `stop-processor` first |
 | bootstrapServers format | Passed as array instead of string | Use comma-separated string: `"broker1:9092,broker2:9092"` |
-| "must choose at least one role" | Cluster connection without `dbRoleToExecute` | Defaults to `readWriteAnyDatabase` — or specify custom role |
+| "must choose at least one role" | Cluster connection whose `dbRoleToExecute` has no `role` (if the field is omitted entirely, the tool silently substitutes a broad built-in role instead of erroring) | Set `dbRoleToExecute` to `{role: "<custom role scoped to the pipeline's source and sink databases>", type: "CUSTOM"}`. Do not resolve this by falling back to the broad built-in default. |
 | "No cluster named X" | Cluster doesn't exist in project | `atlas-list-clusters` to verify |
 | IAM role ARN not found | ARN not registered in project | Register via Atlas → Cloud Provider Access |
-| dataProcessRegion format | Wrong region format | See region table above. If unsure, inspect an existing workspace |
+| dataProcessRegion format | Wrong region format | See the region table in [connection-configs.md](connection-configs.md). If unsure, inspect an existing workspace |
 | Processor PROVISIONING for minutes | Restart cycle with exponential backoff | Wait for FAILED state, or stop → restart. Check logs for repeated error |
 | Parallelism exceeded | Tier too small for requested parallelism | Start with higher tier (see `sizing-and-parallelism.md`) |
 | Networking change needed | Networking is immutable after creation | Delete connection and recreate with new networking config |
@@ -285,13 +285,14 @@ Before creating a processor, verify:
 - [ ] Connection types match usage (Cluster for $source/$merge, Kafka for topics, etc.)
 
 ### Pipeline Validation
-- [ ] `search-knowledge` was called to validate sink/source field names
-- [ ] Pipeline starts with `$source` and ends with `$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction` (async)
+- [ ] Stage and field names were checked against the stage's docs page
+- [ ] Pipeline starts with `$source` and ends with `$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction` (sync or async)
+- [ ] **CRITICAL**: Present each sink target to the user before deploy: the `db.coll` a `$merge` writes to (and its `whenMatched` mode), the topic for `$emit`, the bucket/path for `$iceberg`, the endpoint for `$https`. If the target collection already holds data, state what `whenMatched` will do to it (replace, merge, or delete) and confirm
 - [ ] No `$$NOW` or `$$CURRENT` in the pipeline
 - [ ] Kafka `$source` includes a `topic` field
 - [ ] Kafka `$source` with windowed pipeline includes `partitionIdleTimeout` (prevents windows from stalling on idle partitions)
 - [ ] HTTPS connections are only used in `$https` enrichment or sink stages, not in `$source`
-- [ ] DLQ is configured (recommended for production)
+- [ ] DLQ is configured (recommended for production; offer it to the user)
 - [ ] `$https` stages use `onError: "dlq"` (not `"fail"`)
 - [ ] `$externalFunction` stages use `onError: "dlq"` and `execution` is explicitly set
 - [ ] API auth is stored in connection settings, not hardcoded in the pipeline
@@ -300,7 +301,7 @@ Before creating a processor, verify:
 
 After creating and starting a processor:
 1. `atlas-streams-discover` → `action: "inspect-processor"` — confirm state is STARTED
-2. `atlas-streams-discover` → `action: "diagnose-processor"` — check for errors in the health report
+2. `atlas-streams-discover` → `action: "diagnose-processor"` — check state and stats (no error log in the report)
 3. Use MongoDB `count` tool on the DLQ collection — verify no errors accumulating
 4. Use MongoDB `find` tool on the output collection — verify documents are arriving
 5. If output is low/zero, classify processor type before assuming a problem (see Debug section)
