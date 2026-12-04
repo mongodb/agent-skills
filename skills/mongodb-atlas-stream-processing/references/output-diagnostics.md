@@ -123,9 +123,10 @@ After running `diagnose-processor`, match the symptoms to these patterns:
 | **DLQ count increasing** | Per-document processing errors | Use MongoDB `find` on DLQ collection to inspect failed documents and error messages |
 
 **When providing fix steps:**
-- Commit to a specific root cause based on the evidence
+- Name the most likely root cause the evidence supports, or state what evidence is needed
 - Do NOT present a list of hypothetical scenarios
-- Provide concrete, ordered steps (e.g., "stop → modify pipeline to add partitionIdleTimeout → restart with resumeFromCheckpoint: false")
+- Provide concrete, ordered steps (e.g., "stop → modify pipeline to add partitionIdleTimeout → restart with resumeFromCheckpoint: false"). Expect full source reprocessing from the beginning and dropped window state when resumeFromCheckpoint is false; set auto_offset_reset: latest or dedupe downstream before restarting.
+- When `diagnose-processor` is blocked, denied, or inconclusive, do not stop at naming likely causes — walk the symptom → cause → fix table and deliver, for each cause, the fix AND the evidence (diagnose output field or log line) that would confirm it
 
 ## Contextual Factors
 

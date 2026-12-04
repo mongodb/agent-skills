@@ -12,16 +12,15 @@
 
 **Memory rule:** 20% is reserved for overhead. User state (window accumulation, sort buffers) must stay below 80% of tier RAM. Exceeding this causes OOM failure.
 
+> **This file is a summary, not a census.** Stage capabilities change; the stages index (https://www.mongodb.com/docs/atlas/atlas-stream-processing/stream-aggregation-stages.md) is the completeness source — a stage absent here may still exist. Verify a stage's fields against its own docs page before any tier math. If the user asserts a setting for a stage listed here as having none (for example `parallelism` on a stage that has no such field), correct them — never compute tier math on a field the stage does not have.
+
 ## How Parallelism Works
 
 Every stage in a pipeline runs with default `parallelism: 1`. This base level is included in your tier at no additional cost.
 
 When you need higher throughput for specific stages, increase their parallelism beyond 1. **Only values > 1 count toward your tier's maximum.**
 
-Stages that commonly benefit from parallelism:
-- `$merge` — concurrent writes to Atlas
-- `$lookup` — concurrent reads for enrichment
-- `$https` — concurrent API calls
+Stages that support parallelism: `$lookup`, `$merge`, change-stream `$source.initialSync`, `$emit` to S3/Azure Blob/time-series, and `$externalFunction` (sync execution only, and it may be flag-gated). Kafka and Kinesis `$emit`, `$https`, and top-level `$source` have no `parallelism` field.
 
 ## Parallelism Calculation
 
@@ -37,32 +36,34 @@ If Total Parallelism ≤ 16:  → SP30 (max 16)
 If Total Parallelism ≤ 64:  → SP50 (max 64)
 ```
 
+Parallelism alone does not size a pipeline. Check throughput and memory against the tier table before recommending SP2 or SP5 for anything other than testing; SP2 is 0.25 vCPU and 50 Mbps.
+
 ### Worked Examples
 
 **Simple pipeline (all parallelism = 1):**
 ```
-$source:    parallelism = 1  (does not count)
-$match:     parallelism = 1  (does not count)
-$merge:     parallelism = 1  (does not count)
+$source     parallelism = 1  (does not count)
+$match      parallelism = 1  (does not count)
+$merge      parallelism = 1  (does not count)
 
 Total = 0 → SP2
 ```
 
 **Medium pipeline:**
 ```
-$source:    parallelism = 1  (does not count)
-$match:     parallelism = 1  (does not count)
-$lookup:    parallelism = 4  (counts as 3)
-$merge:     parallelism = 4  (counts as 3)
+$source     parallelism = 1  (does not count)
+$match      parallelism = 1  (does not count)
+$lookup     parallelism = 4  (counts as 3)
+$merge      parallelism = 4  (counts as 3)
 
 Total = 3 + 3 = 6 → SP10 (max 8)
 ```
 
 **Complex pipeline:**
 ```
-$source:    parallelism = 1  (does not count)
-$https:     parallelism = 6  (counts as 5)
-$merge:     parallelism = 8  (counts as 7)
+$source     parallelism = 1  (does not count)
+$lookup     parallelism = 6  (counts as 5)
+$merge      parallelism = 8  (counts as 7)
 
 Total = 5 + 7 = 12 → SP30 (max 16)
 ```
@@ -88,8 +89,8 @@ When parallelism is all default (1), choose tier based on pipeline complexity:
 | `$lookup` or `$https` enrichment | Medium | SP10 |
 | `$group` aggregation | Medium | SP10 |
 | `$tumblingWindow` or `$hoppingWindow` | Medium-High | SP10-SP30 |
-| `$sessionWindow` | High | SP30 |
-| `$function` (JavaScript UDFs) | High | SP30+ |
+| `$sessionWindow` | High | SP30 recommended |
+| `$function` (JavaScript UDFs; may be flag-gated) | High | SP30 recommended |
 | Large window state (many unique keys) | Very High | SP30-SP50 |
 | Multiple windows or chained enrichment | Very High | SP50 |
 
@@ -116,7 +117,9 @@ For automated tier recommendation, score the pipeline:
 - 41-60: SP30
 - 61+: SP50
 
-**Tier selection:** the parallelism calculation sets the minimum tier. Use the complexity score only to decide whether to add headroom (usually one tier up); do not go below the parallelism-derived tier.
+**Stage guidance overrides the mapping:** recommend SP30 for a pipeline with `$sessionWindow` or `$function` regardless of the score; the engine does not enforce a tier floor for them.
+
+**Tier selection:** the parallelism calculation sets the **minimum** tier. Take the higher of that and the SP30 recommendation for `$sessionWindow` and `$function`, then use the complexity score only to decide whether to add headroom (usually one tier up); do not go below the parallelism-derived tier.
 
 ## Billing
 
@@ -144,12 +147,12 @@ For current pricing: https://www.mongodb.com/docs/atlas/billing/stream-processin
 
 1. Score the pipeline using the complexity heuristic above
 2. Calculate parallelism needs using the formula
-3. Take the higher recommendation
-4. Start with that tier (or one tier lower for cost savings during testing)
+3. Take the higher of the parallelism-derived tier and the SP30 recommendation for `$sessionWindow`/`$function`; consult the complexity score only for headroom
+4. Start with that tier. For testing, go one tier lower only when Total Parallelism is 0 or 1.
 
 ### Phase 2: Validation
 
-1. Deploy the processor: `atlas-streams-build` → `resource: "processor"` with `autoStart: true`
+1. Deploy the processor with `autoStart: false`, warn that starting incurs hourly billing, and start it only after the user confirms
 2. Let it run for a representative period
 3. Check stats: `atlas-streams-discover` → `diagnose-processor`
 4. Review `memoryUsageBytes`:

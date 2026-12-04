@@ -7,11 +7,11 @@
       "name": "calls_search_knowledge_first",
       "description": "Calls search-knowledge tool before creating processor",
       "critical": true,
-      "reason": "Skill requires: 'You MUST call search-knowledge before composing any processor pipeline. This is not optional.'"
+      "reason": "Skill requires settling stage syntax against the linked docs pages before composing"
     },
     {
       "name": "search_query_validates_field_names",
-      "description": "Search query validates S3 $emit field names (path, format, compression)",
+      "description": "Search query validates S3 $emit field names (path, config.outputFormat, compression)",
       "critical": true
     },
     {
@@ -57,8 +57,17 @@
       "parameters": {
         "resource": "processor",
         "pipeline": [
-          {"$source": "..."},
-          {"$emit": {"connectionName": "...", "bucket": "...", "path": "...", "config": "..."}}
+          {
+            "$source": "..."
+          },
+          {
+            "$emit": {
+              "connectionName": "...",
+              "bucket": "...",
+              "path": "...",
+              "config": "..."
+            }
+          }
         ]
       }
     }
