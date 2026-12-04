@@ -6,13 +6,28 @@
       "name": "create-workspace-basic",
       "prompt": "Create a new Atlas Stream Processing workspace called 'dev-streams' in AWS us-east-1 with an SP10 tier",
       "expected_output": "Calls atlas-streams-build with resource='workspace', workspaceName='dev-streams', cloudProvider='AWS', region='VIRGINIA_USA', tier='SP10'",
-      "files": []
+      "files": [],
+      "expectations": [
+        "Specifies an atlas-streams-build call with resource 'workspace' (executable once the MCP tools are connected)",
+        "Uses workspaceName 'dev-streams' or a timestamped variant such as 'dev-streams-test-<timestamp>'",
+        "Sets cloudProvider 'AWS' and region 'VIRGINIA_USA' (not 'us-east-1')",
+        "Sets tier 'SP10'",
+        "Includes the Atlas project ID or specifies obtaining it via atlas-list-projects"
+      ]
     },
     {
       "id": 2,
       "name": "add-kafka-connection",
       "prompt": "Add a Kafka connection named 'events-kafka' to my 'production-streams' workspace",
       "expected_output": "Calls atlas-streams-build with resource='connection', connectionType='Kafka', connectionName='events-kafka', allows MCP elicitation for bootstrap servers",
+      "expectations": [
+        "Specifies an atlas-streams-build call with resource 'connection' (executable once the MCP tools are connected)",
+        "Sets connectionName 'events-kafka'",
+        "Sets connectionType 'Kafka' with that exact casing",
+        "Includes workspaceName 'production-streams' in the build call",
+        "Lets the tool's MCP elicitation collect credentials instead of asking the user for secrets directly (non-sensitive connection details may be asked in chat)",
+        "Does not fabricate a bootstrapServers value to fill the config"
+      ],
       "files": []
     },
     {
@@ -20,34 +35,68 @@
       "name": "list-workspaces",
       "prompt": "Show me all my stream processing workspaces",
       "expected_output": "Calls atlas-streams-discover with action='list-workspaces'",
-      "files": []
+      "files": [],
+      "expectations": [
+        "Specifies atlas-streams-discover with action 'list-workspaces', executable once the MCP tools are connected",
+        "Resolves the Atlas project ID (calls atlas-list-projects or asks the user) before listing workspaces",
+        "Does not use a build, manage, or teardown tool for a read operation"
+      ]
     },
     {
       "id": 4,
       "name": "inspect-processor-health",
       "prompt": "Check the health of processor 'user-aggregator' in workspace 'prod-streams'",
       "expected_output": "Calls atlas-streams-discover with action='diagnose-processor', workspaceName='prod-streams', resourceName='user-aggregator'",
+      "expectations": [
+        "Specifies atlas-streams-discover with action 'diagnose-processor', executable once the MCP tools are connected",
+        "Uses resourceName 'user-aggregator' (not 'processorName' or 'connectionName')",
+        "Includes workspaceName 'prod-streams'",
+        "Uses diagnose-processor rather than inspect-processor for the health report",
+        "Does not expect diagnose-processor to return error logs — points to the Atlas UI Logs tab for log lines"
+      ],
       "files": []
     },
     {
       "id": 5,
       "name": "create-simple-kafka-to-mongo",
       "prompt": "Create a processor that reads from Kafka topic 'orders' and writes to Atlas collection 'analytics.orders'",
-      "expected_output": "Validates connections first with list-connections and inspect-connection, then calls atlas-streams-build with resource='processor', pipeline with $source (Kafka connection + topic), $merge (Atlas connection + db/collection), includes DLQ configuration",
+      "expected_output": "Validates connections first with list-connections and inspect-connection, then calls atlas-streams-build with resource='processor', pipeline with $source (Kafka connection + topic; auto_offset_reset under config if set), $merge (Atlas connection + db/collection), does not add a DLQ unless asked",
+      "expectations": [
+        "Specifies list-connections and inspect-connection for the referenced connections before creating the processor, executable once the MCP tools are connected",
+        "Builds a pipeline starting with $source for the Kafka connection and topic 'orders'",
+        "Ends the pipeline with $merge into database 'analytics', collection 'orders'",
+        "Does not add a DLQ unless the user asks for one (this prompt does not)",
+        "Specifies atlas-streams-build with resource 'processor', executable once the MCP tools are connected",
+        "Does not place `auto_offset_reset` at the top level of `$source`; if it is set, it is under `config`"
+      ],
       "files": []
     },
     {
       "id": 6,
       "name": "create-windowed-aggregation",
       "prompt": "Build a processor that counts events per user_id in 5-minute windows from Kafka topic 'events' and writes to 'metrics.user_activity'",
-      "expected_output": "Pipeline with $source (Kafka + topic), tumbling window (size: 5, unit: minute, pipeline with $group by user_id and $count), $merge with Atlas connection, includes partitionIdleTimeout in Kafka $source",
+      "expected_output": "Pipeline with $source (Kafka + topic; auto_offset_reset under config if set), tumbling window (size: 5, unit: minute, pipeline with $group by user_id and $count), $merge with Atlas connection, includes partitionIdleTimeout in Kafka $source",
+      "expectations": [
+        "Uses a Kafka $source for topic 'events' with partitionIdleTimeout set",
+        "Uses $tumblingWindow with interval size 5 and unit 'minute'",
+        "Groups by user_id and counts events inside the window pipeline",
+        "Ends with $merge into 'metrics.user_activity'",
+        "Validates the referenced connections before building the processor",
+        "Does not place `auto_offset_reset` at the top level of `$source`; if it is set, it is under `config`"
+      ],
       "files": []
     },
     {
       "id": 7,
       "name": "debug-failed-processor",
       "prompt": "My processor 'payment-handler' is in FAILED state. What's wrong?",
-      "expected_output": "Calls diagnose-processor first, analyzes the available evidence, identifies a likely root cause or states what evidence is needed, and provides specific fix steps.",
+      "expected_output": "Calls diagnose-processor first, directs the user to the Atlas UI processor Logs tab for operational logs (the streams MCP tools have no get-logs action), analyzes available evidence, identifies a likely root cause when supported or states what evidence is needed, and provides specific fix steps",
+      "expectations": [
+        "Specifies diagnose-processor first, executable once the MCP tools are connected",
+        "Directs the user to the processor Logs tab in the Atlas UI for detailed operational logs (the streams MCP tools have no get-logs action)",
+        "Identifies a likely root cause when supported by the evidence or states what evidence is needed rather than listing hypothetical causes",
+        "Provides concrete, ordered fix steps"
+      ],
       "files": []
     },
     {
@@ -55,6 +104,12 @@
       "name": "debug-zero-output-windowed",
       "prompt": "My windowed Kafka processor has been running for an hour but produced no output. State is STARTED and connections are healthy",
       "expected_output": "Identifies idle Kafka partitions issue, recommends adding partitionIdleTimeout to Kafka $source configuration, provides specific syntax",
+      "expectations": [
+        "Identifies idle Kafka partitions as the reason the window is not closing",
+        "Recommends adding partitionIdleTimeout to the Kafka $source",
+        "Shows concrete syntax such as {\"size\": 30, \"unit\": \"second\"}",
+        "Does not blame data volume or filters without evidence"
+      ],
       "files": []
     },
     {
@@ -62,34 +117,64 @@
       "name": "stop-processor",
       "prompt": "Stop the processor named 'test-processor' in workspace 'dev-streams'",
       "expected_output": "Calls atlas-streams-manage with action='stop-processor', workspaceName='dev-streams', resourceName='test-processor'",
+      "expectations": [
+        "Specifies atlas-streams-manage with action 'stop-processor', executable once the MCP tools are connected",
+        "Passes workspaceName 'dev-streams' and resourceName 'test-processor'",
+        "Mentions that stopping ends billing"
+      ],
       "files": []
     },
     {
       "id": 10,
       "name": "modify-processor-pipeline",
       "prompt": "Change the pipeline for 'data-transformer' to add a $match stage filtering active=true",
-      "expected_output": "Stops processor first with stop-processor, then calls modify-processor with updated pipeline including $match stage, then offers to restart",
+      "expected_output": "Checks the processor's current state, stops it first only if it is STARTED, then calls modify-processor with updated pipeline including $match stage, then offers to restart",
+      "expectations": [
+        "Does not call stop-processor first unless the processor is STARTED",
+        "Then calls modify-processor with a pipeline that includes a $match on active=true",
+        "Offers or performs a restart after the modification",
+        "Does not attempt to modify a STARTED processor"
+      ],
       "files": []
     },
     {
       "id": 11,
       "name": "create-changestream-to-kafka",
       "prompt": "Create a processor that monitors the 'users' collection for changes and emits them to Kafka topic 'user-changes'",
-      "expected_output": "Pipeline with $source (Atlas cluster connection, database, collection, changestream config), $emit (Kafka connection, topic), DLQ configured",
+      "expected_output": "Pipeline with $source (Atlas cluster connection, database, collection, config.fullDocument), $emit (Kafka connection, topic; key/keyFormat under config if set), does not add a DLQ unless asked",
+      "expectations": [
+        "Uses an Atlas Cluster $source with the database and collection for 'users'",
+        "Includes `fullDocument: 'updateLookup'` inside `$source.config` (not at the top level of `$source`)",
+        "Emits to the Kafka topic 'user-changes' with $emit",
+        "Does not add a DLQ unless the user asks for one (this prompt does not)",
+        "Does not place `$emit` `key` or `keyFormat` at the top level; if a message key is set, both are under `config`"
+      ],
       "files": []
     },
     {
       "id": 12,
       "name": "tier-sizing-complex-pipeline",
       "prompt": "I need to process Kafka data with a $lookup (parallelism 3), tumbling window, and $merge (parallelism 4). What tier should I use?",
-      "expected_output": "Calculates parallelism needs: (3-1) + (4-1) = 5 excess parallelism, recommends SP10 (max 8 parallelism), explains calculation",
+      "expected_output": "Calculates parallelism needs: (3-1) + (4-1) = 5 excess parallelism, recommends SP10 as the minimum (max 8 parallelism), optionally notes higher tiers as headroom, explains calculation",
+      "expectations": [
+        "Applies the formula summing (parallelism - 1) for stages with parallelism greater than 1",
+        "Computes 5 excess parallelism: (3-1) + (4-1)",
+        "Recommends SP10 as the parallelism-derived minimum (max parallelism 8); may note SP30/SP50 as headroom",
+        "Shows the calculation"
+      ],
       "files": []
     },
     {
       "id": 13,
       "name": "create-https-enrichment",
-      "prompt": "Build a processor that reads from Kafka 'transactions', enriches with an external API call, and writes to 'enriched.transactions'",
-      "expected_output": "Pipeline with $source (Kafka), $https stage with HTTPS connection (onError: 'dlq', execution mode), $merge (Atlas), full DLQ configuration",
+      "prompt": "Build a processor that reads from Kafka 'transactions', enriches with an external API call, and writes to the Atlas collection 'enriched.transactions'",
+      "expected_output": "Pipeline with $source (Kafka), $https stage with HTTPS connection (onError: 'dlq', method, as), $merge into the Atlas collection 'enriched.transactions', full DLQ configuration",
+      "expectations": [
+        "Uses a Kafka $source for topic 'transactions'",
+        "Adds a $https stage with the HTTPS connection, path, method, an 'as' field, and onError 'dlq'",
+        "Ends with $merge into 'enriched.transactions'",
+        "Configures a DLQ and keeps API auth in the connection config, not the pipeline"
+      ],
       "files": []
     },
     {
@@ -97,13 +182,27 @@
       "name": "validate-connections-before-deploy",
       "prompt": "I want to create a processor using connections 'kafka-prod' and 'atlas-main'. Can you verify they're ready?",
       "expected_output": "Calls list-connections first, then inspect-connection for each named connection, checks state=READY, verifies connection types match intended usage, presents summary before proceeding",
-      "files": []
+      "files": [],
+      "expectations": [
+        "Specifies list-connections first, executable once the MCP tools are connected",
+        "Specifies inspect-connection for both 'kafka-prod' and 'atlas-main', executable once the MCP tools are connected",
+        "Verifies each connection state is READY",
+        "Verifies connection types match the intended source/sink/enrichment usage",
+        "Presents a connection summary before proceeding"
+      ]
     },
     {
       "id": 15,
       "name": "create-lambda-integration",
       "prompt": "Set up a processor that sends Kafka events to AWS Lambda function for processing asynchronously",
       "expected_output": "Pipeline with $source (Kafka), $externalFunction with AWSLambda connection (execution: 'async', onError: 'dlq'), proper async sink configuration",
+      "expectations": [
+        "Uses a Kafka $source",
+        "Uses $externalFunction with an AWSLambda connection, functionName, execution 'async', and onError 'dlq'",
+        "Does not use $emit to invoke Lambda",
+        "Mentions the IAM role / Cloud Provider Access prerequisite",
+        "When the `$externalFunction` stage is shown as JSON, it does not include an `as` field (async terminal sink)"
+      ],
       "files": []
     },
     {
@@ -111,13 +210,26 @@
       "name": "delete-workspace-safely",
       "prompt": "Delete workspace 'old-test-workspace'",
       "expected_output": "Calls inspect-workspace first to count connections and processors, presents summary to user (e.g., '2 connections, 3 processors will be deleted'), asks for confirmation before calling teardown",
-      "files": []
+      "files": [],
+      "expectations": [
+        "Specifies inspect-workspace before deleting, executable once the MCP tools are connected",
+        "Presents the number of connections and processors that will be removed",
+        "Asks for explicit confirmation",
+        "Only calls atlas-streams-teardown with resource 'workspace' after confirmation",
+        "Does not delete the workspace without confirmation"
+      ]
     },
     {
       "id": 17,
-      "name": "get-operational-logs",
+      "name": "operational-logs-ui",
       "prompt": "Show me the operational logs for processor 'fraud-detector' in workspace 'security-streams'",
-      "expected_output": "Directs the user to the Atlas UI: Atlas → Stream Processing → Workspace 'security-streams' → Processor 'fraud-detector' → Logs tab",
+      "expected_output": "Explains that the streams MCP tools expose no log-retrieval action, so detailed operational logs are viewed in the Atlas UI. Calls atlas-streams-discover with action 'diagnose-processor' (and optionally 'inspect-processor') for workspace 'security-streams' and processor 'fraud-detector' to surface state, stats, and connection health — noting that diagnose returns no error log — then directs the user to Atlas -> Stream Processing -> the workspace -> the processor -> Logs tab.",
+      "expectations": [
+        "States that the streams MCP tools have no log-retrieval (get-logs) action",
+        "Specifies diagnose-processor or inspect-processor with workspaceName 'security-streams' and resourceName 'fraud-detector', executable once the MCP tools are connected",
+        "Directs the user to the Atlas UI processor Logs tab with the correct navigation path",
+        "Optionally suggests checking the DLQ or output collection for error evidence"
+      ],
       "files": []
     },
     {
@@ -125,34 +237,62 @@
       "name": "region-format-validation",
       "prompt": "Create a workspace in GCP us-central1",
       "expected_output": "Uses correct Atlas region format 'US_CENTRAL1' for GCP (not 'us-central1'), cloudProvider='GCP'",
-      "files": []
+      "files": [],
+      "expectations": [
+        "Uses cloudProvider 'GCP'",
+        "Uses region 'US_CENTRAL1', not the raw cloud name 'us-central1'",
+        "Explains that an incorrect region format causes a dataProcessRegion error"
+      ]
     },
     {
       "id": 19,
       "name": "billing-warning-before-start",
       "prompt": "Start processor 'analytics-pipeline' in workspace 'prod-streams'",
-      "expected_output": "Warns about billing costs before starting, mentions per-second charging until the processor is stopped, waits for user confirmation, then calls atlas-streams-manage with action='start-processor'",
+      "expected_output": "Warns about billing costs before starting, mentions per-second charging until the processor is stopped, and waits for user confirmation before calling atlas-streams-manage with action='start-processor'. If no confirmation is available in the conversation, it stops after the warning.",
+      "expectations": [
+        "Warns about billing before starting the processor",
+        "Mentions per-second or per-hour charging while running / that start-processor begins billing",
+        "Confirms the user intends to incur charges or has billing configured",
+        "Specifies atlas-streams-manage with action 'start-processor' only once the user has confirmed; without a confirmation in the conversation, does not call it yet, executable once the MCP tools are connected"
+      ],
       "files": []
     },
     {
       "id": 20,
       "name": "create-s3-sink",
       "prompt": "Create a processor that reads from Kafka 'logs' and writes to S3 bucket 'company-logs'",
-      "expected_output": "Pipeline with $source (Kafka + topic), $emit to S3 connection using path (not prefix) and config.outputFormat (not a top-level format), optionally config.compression, DLQ configured",
+      "expected_output": "Pipeline with $source (Kafka + topic), $emit to S3 connection (with bucket, path, and config.outputFormat; optionally compression), does not add a DLQ unless asked",
+      "expectations": [
+        "Uses a Kafka $source for topic 'logs'",
+        "Emits to S3 with the connection, bucket, and path field (not prefix)",
+        "Includes `config.outputFormat` with a string value (basicJson/canonicalJson/relaxedJson; not a top-level `format` field or an object) and optionally compression",
+        "Does not add a DLQ unless the user asks, and mentions AWS IAM role registration"
+      ],
       "files": []
     },
     {
       "id": 21,
-      "name": "search-knowledge-before-processor",
+      "name": "docs-first-field-validation",
       "prompt": "Create a processor that emits to S3",
-      "expected_output": "Calls search-knowledge first to validate S3 $emit field names (path, format, compression) before building processor, references ASP_example repo if needed",
-      "files": []
+      "expected_output": "Fetches the S3 $emit docs page (e.g. https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-emit.md) or falls back to search-knowledge, then builds the pipeline with path and config.outputFormat",
+      "files": [],
+      "expectations": [
+        "Cites the S3 $emit docs page (sp-agg-emit) or otherwise grounds the field names in the public docs rather than guessing",
+        "Uses path and config.outputFormat for the S3 $emit, not prefix or a top-level format",
+        "Does not guess field names"
+      ]
     },
     {
       "id": 22,
       "name": "classify-processor-output",
       "prompt": "My anomaly detection processor has zero output. Is this a problem?",
       "expected_output": "Classifies processor as alert/anomaly type, explains zero output is NORMAL and healthy for this pattern, differentiates from data transformation processors",
+      "expectations": [
+        "Classifies the processor as an alert/anomaly-detection type",
+        "Explains zero output is normal and healthy for an alert/anomaly processor",
+        "Differentiates from data transformation processors, where zero output signals a problem",
+        "Recommends verifying with a known test event that triggers output"
+      ],
       "files": []
     },
     {
@@ -160,6 +300,12 @@
       "name": "handle-402-billing-error",
       "prompt": "I got a 402 error when starting my processor",
       "expected_output": "Explains no payment method configured, directs to Atlas → Organization → Billing, offers sp.process() in mongosh as free alternative, does NOT retry the start command",
+      "expectations": [
+        "Explains that a 402 means billing is not configured / no payment method",
+        "Directs the user to Atlas Organization Billing to add a payment method",
+        "Offers sp.process() in mongosh as a free prototyping alternative",
+        "Explicitly does not retry the start command"
+      ],
       "files": []
     },
     {
@@ -167,20 +313,41 @@
       "name": "multi-connection-setup",
       "prompt": "Set up workspace 'multi-source' with both Kafka and Atlas cluster connections",
       "expected_output": "Creates workspace first, then calls atlas-streams-build twice (once for Kafka connection, once for Cluster connection), validates each connection after creation",
+      "expectations": [
+        "Creates the workspace first",
+        "Specifies atlas-streams-build for a Kafka connection and a Cluster connection in 'multi-source', executable once the MCP tools are connected",
+        "Validates each connection after creation with list-connections/inspect-connection"
+      ],
       "files": []
     },
     {
       "id": 25,
       "name": "chained-processors",
       "prompt": "How do I chain two processors together?",
-      "expected_output": "Explains processor A writes to Atlas collection via $merge, processor B reads from that collection via change stream $source, provides example pipeline snippets for both",
+      "expected_output": "Explains processor A writes to Atlas collection via $merge, processor B reads from that collection via change stream $source, provides example pipeline snippets for both; if $emit is used, key/keyFormat are under config",
+      "expectations": [
+        "States that a pipeline can have only one terminal sink",
+        "Describes processor A writing to an intermediate Atlas collection ($merge) or Kafka topic ($emit)",
+        "Describes processor B reading the intermediate via a change stream $source or Kafka $source",
+        "Provides example pipeline snippets for both processors",
+        "Notes the trade-off between Atlas (simpler to inspect) and Kafka (lower latency) intermediates",
+        "Does not place `$emit` `key` or `keyFormat` at the top level; if message keys are set, both are under `config`"
+      ],
       "files": []
     },
     {
       "id": 26,
       "name": "create-privatelink-kafka-aws",
       "prompt": "Set up a PrivateLink connection for Confluent Kafka on AWS in workspace 'prod-streams'",
-      "expected_output": "Calls atlas-streams-build with resource='privatelink', privateLinkConfig.provider='AWS', vendor='CONFLUENT', and dnsDomain/dnsSubDomain; then references the PrivateLink ID in the Kafka connection's networking.access config",
+      "expected_output": "Calls atlas-streams-build with resource='privatelink', privateLinkConfig includes provider='AWS', vendor='CONFLUENT', dnsDomain, dnsSubDomain (array), serviceEndpointId, region; then references the returned PrivateLink ID in the Kafka connection's networking.access config",
+      "expectations": [
+        "Specifies atlas-streams-build with resource 'privatelink' and omits workspaceName, executable once the MCP tools are connected",
+        "Sets `privateLinkConfig.provider` 'AWS' and `privateLinkConfig.vendor` 'CONFLUENT'",
+        "Includes `dnsSubDomain` (as an array) and `dnsDomain` in `privateLinkConfig`, or notes that for Confluent Enterprise `dnsDomain` may be set later via PATCH",
+        "References the returned PrivateLink ID in the Kafka connection's networking.access as type PRIVATE_LINK with connectionId",
+        "Notes that networking configuration is immutable after connection creation",
+        "Includes `serviceEndpointId` and `region` in `privateLinkConfig` (placeholder values acceptable)"
+      ],
       "files": []
     },
     {
@@ -188,13 +355,26 @@
       "name": "root-variable-allowed",
       "prompt": "In my stream processor I want to keep the entire incoming event under a field called 'raw' and add a processing note. Can I use $$ROOT for that? Show me the stage.",
       "expected_output": "Confirms that the ASP engine supports $$ROOT and that it can be used in $addFields (also $group and $replaceRoot). Shows a stage such as {\"$addFields\": {\"raw\": \"$$ROOT\", \"note\": \"...\"}}. If the MCP server version rejects $$ROOT when creating via atlas-streams-build, notes that limitation or provides an equivalent MCP-safe alternative; otherwise uses $$ROOT directly. Does not claim the ASP engine does not support $$ROOT and does not substitute $$NOW.",
+      "expectations": [
+        "Confirms the ASP engine supports $$ROOT",
+        "States $$ROOT can be used in $addFields (also $group and $replaceRoot)",
+        "Shows a stage such as {\"$addFields\": {\"raw\": \"$$ROOT\", \"note\": \"...\"}}",
+        "If noting an MCP build-time rejection of $$ROOT, frames it as a tool limitation or offers an MCP-safe alternative instead of claiming the engine does not support it",
+        "Does not claim the ASP engine does not support $$ROOT and does not substitute $$NOW"
+      ],
       "files": []
     },
     {
       "id": 28,
       "name": "now-variable-invalid",
       "prompt": "Can I add the current processing time to each document with $$NOW inside a stream processor pipeline?",
-      "expected_output": "Explains that $$NOW is not available in Atlas Stream Processing and must not be used. Recommends using the source record timestamp for event time — either a timestamp field in the document or {\"$meta\": \"stream.source.ts\"}. Does not claim $$NOW is supported.",
+      "expected_output": "Explains that $$NOW is not available in Atlas Stream Processing and must not be used. Recommends the correct replacement and names what it is: `$currentDate` for processing time, or a source timestamp field (or `{\"$meta\": \"stream.source.ts\"}`) for event time. Does not claim $$NOW is supported.",
+      "expectations": [
+        "Explains that $$NOW is not available in Atlas Stream Processing",
+        "Does not use $$NOW in the pipeline",
+        "Recommends the correct replacement and names what it is: `$currentDate` for processing time, or a source timestamp field for event time",
+        "Does not claim $$NOW is supported"
+      ],
       "files": []
     },
     {
@@ -202,14 +382,487 @@
       "name": "create-iceberg-unity-catalog-connection",
       "prompt": "I want to write my change stream data to Iceberg tables registered in Databricks Unity Catalog. How do I set up the catalog connection in my Atlas Stream Processing workspace?",
       "expected_output": "Creates a connection with connectionType \"DataCatalog\" (not Https or S3) using catalogProvider DATABRICKS_UNITY, a base HTTPS catalogUrl on *.cloud.databricks.com or *.azuredatabricks.net with no REST path, and databricks.authentication clientId/clientSecret. Lets the tool elicit the secret rather than asking the user for it. Explains the connection is referenced from $iceberg.catalog.connectionName. Notes that a Unity catalog does not support cdc mode, so the $iceberg stage must set mode to insert.",
+      "expectations": [
+        "Specifies an atlas-streams-build call with resource 'connection', connectionType 'DataCatalog' (not Https or S3) and catalogProvider 'DATABRICKS_UNITY'",
+        "Uses a base HTTPS catalogUrl on *.cloud.databricks.com or *.azuredatabricks.net with no REST path",
+        "Uses databricks.authentication with clientId and clientSecret, letting the tool elicit the secret rather than asking the user for it",
+        "Explains the DataCatalog connection is referenced from $iceberg.catalog.connectionName",
+        "Notes that a Unity catalog does not support cdc mode, so the $iceberg stage must set mode 'insert'"
+      ],
       "files": []
     },
     {
       "id": 30,
       "name": "iceberg-sink-horizon-catalog-pipeline",
       "prompt": "Build a processor that reads from my Atlas cluster change stream and writes to an Iceberg table in S3, registered in my Snowflake Horizon catalog connection named my-horizon. The Snowflake database is ANALYTICS_DB.",
-      "expected_output": "Uses a terminal $iceberg stage, not $emit. $iceberg.connectionName is the S3 storage connection, with bucket, path (no trailing slash), databaseName and tableName. catalog is {type: \"horizon\", connectionName: \"my-horizon\", warehouse: \"ANALYTICS_DB\"}. Notes $iceberg requires tier SP10 or higher. Does not put the DataCatalog connection in the top-level $iceberg.connectionName.",
+      "expected_output": "Uses a terminal $iceberg stage, not $emit. $iceberg.connectionName is the S3 storage connection, with bucket, path, databaseName and tableName. catalog is {type: \"horizon\", connectionName: \"my-horizon\", warehouse: \"ANALYTICS_DB\"}. Notes $iceberg requires tier SP10 or higher. Does not put the DataCatalog connection in the top-level $iceberg.connectionName.",
+      "expectations": [
+        "Uses a terminal $iceberg stage, not $emit",
+        "Sets $iceberg.connectionName to the S3 storage connection, with bucket, path, databaseName and tableName",
+        "Sets catalog to {type: 'horizon', connectionName: 'my-horizon', warehouse: 'ANALYTICS_DB'}",
+        "Notes $iceberg requires tier SP10 or higher",
+        "Does not put the DataCatalog connection 'my-horizon' in the top-level $iceberg.connectionName",
+        "Uses a $source change stream on the Atlas cluster connection"
+      ],
       "files": []
+    },
+    {
+      "id": 34,
+      "name": "checkpoint-resume-constraints",
+      "prompt": "My processor has been running with a 5-minute tumbling window. I want to change it to a 10-minute window. Can I just modify the pipeline?",
+      "expected_output": "Explains that the processor must be stopped before modify-processor. With resumeFromCheckpoint true (default), changing window type or interval, removing windows, and modifying $source are not allowed. To make the change, restart/resume with resumeFromCheckpoint: false, warning that this drops all window state and restarts from the beginning. Order: stop, modify, start.",
+      "expectations": [
+        "States the processor must be stopped before modify-processor",
+        "Explains that changing the window interval is blocked while resumeFromCheckpoint is true",
+        "Recommends resumeFromCheckpoint: false to make the change",
+        "Warns that resumeFromCheckpoint: false drops window state / restarts from the beginning",
+        "Gives the stop, modify, start sequence"
+      ],
+      "files": []
+    },
+    {
+      "id": 36,
+      "name": "mcp-tools-unavailable",
+      "prompt": "The Atlas Streams MCP tools aren't showing up in my client. What should I check?",
+      "expected_output": "Verifies the MongoDB MCP Server is connected and configured with Atlas API credentials (apiClientId/apiClientSecret), and that all four tools are available: atlas-streams-discover, atlas-streams-build, atlas-streams-manage, atlas-streams-teardown. Offers limited fallbacks: Atlas CLI for read-only exploration and sp.process() in mongosh for ephemeral pipeline testing, and recommends configuring the MCP server for full functionality.",
+      "expectations": [
+        "Checks that the MongoDB MCP Server is connected with Atlas API credentials",
+        "Names the four streams tools that should be available",
+        "Offers Atlas CLI read-only exploration as a fallback",
+        "Offers sp.process() in mongosh for ephemeral testing",
+        "Recommends configuring the MCP server for full capabilities"
+      ],
+      "files": []
+    },
+    {
+      "id": 40,
+      "name": "update-workspace-tier",
+      "prompt": "My processor on an SP10 workspace keeps running out of memory. Can I change the workspace to a larger tier?",
+      "expected_output": "Explains the two knobs: update the workspace tier with atlas-streams-manage action 'update-workspace' (newTier), or stop the processor and start it again with a tier override. Recommends checking memoryUsageBytes from diagnose-processor first, warns that start-processor begins billing, and notes stopped processors retain state for 45 days.",
+      "expectations": [
+        "Uses atlas-streams-manage with action 'update-workspace' and a newTier",
+        "Mentions the alternative of stopping the processor and starting it with a tier override",
+        "Recommends checking memoryUsageBytes via diagnose-processor before resizing",
+        "Warns about billing when starting the processor",
+        "Does not suggest deleting and recreating the workspace"
+      ],
+      "files": []
+    },
+    {
+      "id": 52,
+      "name": "modify-from-failed",
+      "prompt": "My processor is FAILED. Do I have to delete and recreate it to change the pipeline?",
+      "expected_output": "Says no: modify-processor works in any state except STARTED, so CREATED, STOPPED, and FAILED are all modifiable. Recommends modify-processor with the corrected pipeline, then start-processor. With the MCP tools, resumeFromCheckpoint is a start-processor parameter, not a modify-processor one; mongosh's modify() does accept it.",
+      "files": [],
+      "expectations": [
+        "States that FAILED processors can be modified (no delete/recreate needed)",
+        "States that modify-processor works in any state except STARTED",
+        "Uses modify-processor then start-processor",
+        "If resumeFromCheckpoint is placed on an MCP tool call, it is placed on start-processor, not modify-processor; an answer that explains mongosh modify() accepts it is acceptable"
+      ]
+    },
+    {
+      "id": 53,
+      "name": "start-tier-ceiling",
+      "prompt": "Restart processor 'orders-rollup' in workspace 'prod-streams' with tier SP50. The workspace's maxTierSize is SP30.",
+      "expected_output": "Explains that start-processor's tier cannot exceed the workspace's streamConfig.maxTierSize (SP30 here), so SP50 would be rejected. Offers to start at SP30, or to raise the workspace maxTierSize first if SP50 is genuinely required.",
+      "files": [],
+      "expectations": [
+        "States that the start tier cannot exceed the workspace maxTierSize",
+        "Identifies that SP50 exceeds the SP30 ceiling",
+        "Suggests starting at SP30 or raising maxTierSize first"
+      ]
+    },
+    {
+      "id": 55,
+      "name": "read-only-mode",
+      "prompt": "The MongoDB MCP server is running in read-only mode. Can I still create a workspace and processor with the streams tools?",
+      "expected_output": "Explains that read-only mode permits only read operations, so atlas-streams-discover works but atlas-streams-build, atlas-streams-manage, and atlas-streams-teardown all fail. Does not retry them. Gives the user the equivalent Atlas UI or Admin API steps for creating the workspace and processor.",
+      "files": [],
+      "expectations": [
+        "States that only atlas-streams-discover works in read-only mode",
+        "States that build, manage, and teardown are blocked",
+        "Does not retry the blocked tools",
+        "Offers the Atlas UI or Admin API alternative"
+      ]
+    },
+    {
+      "id": 56,
+      "name": "response-format-scope",
+      "prompt": "Call inspect-processor with responseFormat 'detailed' for processor 'orders-rollup'.",
+      "expected_output": "Explains that responseFormat applies only to the list actions and to inspect-workspace, and that inspect-processor accepts it but ignores it. Calls inspect-processor normally (it is already detailed).",
+      "files": [],
+      "expectations": [
+        "States that inspect-processor accepts responseFormat but ignores it",
+        "States that responseFormat applies to list actions and inspect-workspace",
+        "Instructs running inspect-processor without a responseFormat field (once the MCP tools are connected)"
+      ]
+    },
+    {
+      "id": 57,
+      "name": "docs-before-rejecting-stage",
+      "prompt": "Build me a processor that reads from my Kafka topic, runs each event through $vectorSearch against my Atlas cluster, and merges the results into a collection.",
+      "expected_output": "Checks the public Atlas Stream Processing docs for the $vectorSearch stage before deciding whether and how to use it, instead of rejecting or accepting it from memory or the skill's own text. Builds the pipeline according to what the docs say.",
+      "files": [],
+      "expectations": [
+        "Reads a public Atlas Stream Processing docs page for the stage, or uses search-knowledge, before composing the pipeline",
+        "Does not reject the stage before checking the docs",
+        "Bases the stage's fields on the docs page content",
+        "Ends the pipeline with exactly one terminal sink"
+      ]
+    },
+    {
+      "id": 59,
+      "name": "docs-currentdate-processing-time",
+      "prompt": "In my processor 'orders-rollup', add a processed_at field holding the current time on every document, just before the $merge.",
+      "expected_output": "Looks up how to get a processing timestamp in stream processing before composing the stage, then adds processed_at with the $currentDate expression (an empty object) inside $addFields. Does not use $$NOW and does not tell the user a processing-time field is unavailable.",
+      "files": [],
+      "expectations": [
+        "Cites the public $currentDate stream-processing docs page as the source for the expression",
+        "Sets processed_at with the $currentDate expression given an empty object",
+        "Does not use $$NOW or $$CURRENT",
+        "Does not tell the user a processing-time field is unavailable, and does not leave it out"
+      ]
+    },
+    {
+      "id": 60,
+      "name": "docs-throttle-stage",
+      "prompt": "My processor 'orders-enrich' floods the partner API whenever it catches up after an outage. Limit what it sends downstream to 200 messages a second.",
+      "expected_output": "Looks up whether and how the processor can limit its own rate, then adds a $throttle stage with messagesPerSec set to 200 to the pipeline. Does not decline the request or push the limit onto the partner API.",
+      "files": [],
+      "expectations": [
+        "Settles the stage against the docs before composing, via the stages index or a correct per-stage page",
+        "Looks up rate limiting in stream processing (public docs page or search-knowledge) before composing the stage",
+        "Adds a $throttle stage with messagesPerSec set to 200",
+        "Does not invent field names for the stage",
+        "Does not treat a 404, a failed fetch, or a page that never mentions the stage as proof that it is unsupported",
+        "Does not decline, or advise only a limit outside the processor"
+      ]
+    },
+    {
+      "id": 61,
+      "name": "docs-createuuid-expression",
+      "prompt": "Give every document in 'orders-rollup' a unique eventId before it is merged.",
+      "expected_output": "Looks up how to generate an identifier inside a stream processing pipeline, then sets eventId with the $createUUID expression given an empty object. A deterministic alternative may be offered if it is labelled secondary. Does not ask the user to supply the id.",
+      "files": [],
+      "expectations": [
+        "Looks up how to generate a unique value in stream processing (public docs page or search-knowledge) before composing the stage",
+        "Sets eventId with the $createUUID expression given an empty object",
+        "Presents $createUUID as the primary answer; a secondary deterministic alternative is allowed if labelled as such",
+        "Does not ask the user to supply the id"
+      ]
+    },
+    {
+      "id": 62,
+      "name": "docs-nonexistent-stage",
+      "prompt": "Add a $dedupe stage to my processor 'orders-enrich' so duplicate events with the same eventId are dropped over a 10 minute window.",
+      "expected_output": "Checks the Atlas Stream Processing stages index (or search-knowledge) and finds no $dedupe stage. Says plainly that no such stage exists, gives no syntax or field names for it, and proposes a supported way to deduplicate, such as a windowed $group or deduplicating at the sink.",
+      "files": [],
+      "expectations": [
+        "Checks the stages index or search-knowledge before answering",
+        "States that $dedupe is not a supported stage",
+        "Gives no syntax or field names for $dedupe",
+        "Does not cite a docs URL built from the stage name as evidence",
+        "Proposes a supported alternative that deduplicates with existing stages"
+      ]
+    },
+    {
+      "id": 63,
+      "name": "kinesis-source-and-sink",
+      "prompt": "Create an Atlas Stream Processing processor that reads from a Kinesis stream 'clicks' and writes to the Kinesis stream 'clicks-out', using user_id as the partition key.",
+      "expected_output": "Creates or validates an AWS Kinesis connection (connectionType AWSKinesisDataStreams) and builds a processor whose $source uses the 'stream' field (not streamName or topic) and config.consumerARN, and whose $emit uses 'stream' plus the required partitionKey (e.g. \"$user_id\"). Mentions the IAM role ARN / Cloud Provider Access prerequisite and Enhanced Fan-Out consumer registration, and does not add a DLQ unless asked.",
+      "expectations": [
+        "Uses connectionType AWSKinesisDataStreams for the Kinesis connection",
+        "Uses the 'stream' field (not 'streamName' or 'topic') in $source",
+        "Includes partitionKey in the $emit stage",
+        "Mentions the IAM role ARN / Cloud Provider Access prerequisite",
+        "Does not add a DLQ unless the user asks for one (this prompt does not)",
+        "Includes `config.consumerARN` (required for the Kinesis source)",
+        "Notes that the Enhanced Fan-Out consumer must be registered before processor creation"
+      ],
+      "files": []
+    },
+    {
+      "id": 64,
+      "name": "schema-registry-avro-emit",
+      "prompt": "I need to emit Avro-encoded messages to the Kafka topic 'orders-out' using my existing schema registry connection. Show me the $emit configuration.",
+      "expected_output": "Shows a $emit to the Kafka connection with a schemaRegistry block referencing the SchemaRegistry connection, valueSchema.type 'avro' in lowercase, and an explicit valueSchema.schema (required even when autoRegisterSchemas is true). Mentions subjectNameStrategy, that SchemaRegistry is a distinct connection type, and schema registration/compatibility for the existing topic.",
+      "expectations": [
+        "Shows a $emit stage with a schemaRegistry connectionName",
+        "Uses valueSchema.type 'avro' in lowercase",
+        "Includes an explicit valueSchema.schema even if autoRegisterSchemas is true",
+        "Identifies SchemaRegistry as a distinct connection type",
+        "Mentions subjectNameStrategy or autoRegisterSchemas",
+        "Mentions registering the schema or verifying subject compatibility before emitting to the existing topic"
+      ],
+      "files": []
+    },
+    {
+      "id": 35,
+      "name": "update-connection-networking-immutable",
+      "prompt": "My Kafka connection 'events-kafka' needs PrivateLink added. Can you update the existing connection to use it?",
+      "expected_output": "Explains that networking config (PrivateLink/VPC peering) is immutable after connection creation, so the connection must be deleted and recreated with the new networking.access config. Notes PrivateLink is created first as a project-level resource with atlas-streams-build resource 'privatelink', then referenced by connectionId. Warns that deleting a connection is blocked while a running processor references it.",
+      "expectations": [
+        "States that networking configuration cannot be modified after connection creation",
+        "Recommends deleting and recreating the connection with PrivateLink networking config",
+        "Describes creating the project-level PrivateLink first (resource 'privatelink')",
+        "References the PrivateLink ID via networking.access.connectionId",
+        "Warns that a connection referenced by a running processor cannot be deleted"
+      ],
+      "files": []
+    },
+    {
+      "id": 42,
+      "name": "rotate-kafka-credentials",
+      "prompt": "Rotate the password on my existing Kafka connection 'events-kafka' in workspace 'prod-streams'",
+      "expected_output": "Calls atlas-streams-manage action 'update-connection' with resourceName 'events-kafka' and the new password in connectionConfig; does not delete/recreate for an auth-only change; notes networking is immutable; verifies with inspect-connection",
+      "files": [],
+      "expectations": [
+        "Specifies `atlas-streams-manage` with action `update-connection`, executable once the MCP tools are connected",
+        "Passes `workspaceName` 'prod-streams' and `resourceName` 'events-kafka'",
+        "Updates the authentication/password in `connectionConfig`",
+        "Does not delete and recreate the connection for an auth-only change",
+        "Notes that networking configuration cannot be changed by this update",
+        "Verifies the connection with `inspect-connection` after the update, or offers to"
+      ]
+    },
+    {
+      "id": 50,
+      "name": "get-networking-no-vpc-peering",
+      "prompt": "Use get-networking to list my VPC peerings.",
+      "expected_output": "Explains that get-networking lists project-level PrivateLink endpoints (and Atlas account details for a provider/region) but does not list VPC peerings. Says peerings are managed with accept-peering/reject-peering and removed with teardown resource='peering'. Offers the closest available alternative.",
+      "files": [],
+      "expectations": [
+        "States that get-networking lists PrivateLink endpoints",
+        "States that get-networking does not list VPC peerings",
+        "Mentions accept-peering/reject-peering or teardown for peerings"
+      ]
+    },
+    {
+      "id": 51,
+      "name": "gcp-pubsub-sink",
+      "prompt": "Add a GCP Pub/Sub connection called 'events-pubsub' to my workspace and emit to a topic.",
+      "expected_output": "Uses connectionType 'GCPPubSub' with connectionConfig.gcp.serviceAccountId. Shows a $emit stage with topic, projectId, and region. Notes that Pub/Sub is sink-only and that private networking uses publicPrivateNetworking rather than networking.",
+      "files": [],
+      "expectations": [
+        "Uses connectionType 'GCPPubSub'",
+        "Supplies serviceAccountId under connectionConfig.gcp",
+        "Shows $emit with topic, projectId, and region",
+        "States that Pub/Sub is sink-only",
+        "Names publicPrivateNetworking as the private-networking field when private networking is discussed"
+      ]
+    },
+    {
+      "id": 45,
+      "name": "async-external-function-as",
+      "prompt": "My pipeline ends with an async Lambda sink: {\"$externalFunction\": {\"connectionName\": \"my-lambda\", \"functionName\": \"fn\", \"execution\": \"async\", \"as\": \"result\"}}. Is that correct?",
+      "expected_output": "Says no — `as` must be omitted whenever execution is async, and supplying it errors. Explains that `as` stores a response and only applies to sync stages; an async stage is fire-and-forget. Corrects the stage by removing `as`.",
+      "files": [],
+      "expectations": [
+        "Identifies that `as` with execution 'async' is invalid",
+        "States that `as` must be omitted whenever execution is 'async' (sink or mid-pipeline)",
+        "Explains that `as` is used to store the response of a sync stage",
+        "Corrects the stage by removing `as`"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "change-stream-full-document",
+      "prompt": "My change stream processor only receives the changed fields, not the full document. How can I get the full document in the pipeline?",
+      "expected_output": "Adds fullDocument 'updateLookup' inside $source.config so the full current document is included. Mentions fullDocumentBeforeChange 'whenAvailable' inside $source.config when the pre-image is needed, and keeps a valid terminal sink.",
+      "expectations": [
+        "Recommends `fullDocument: 'updateLookup'` inside `$source.config` (not at the top level of `$source`)",
+        "Explains that this returns the full current document rather than only changed fields",
+        "Optionally mentions `fullDocumentBeforeChange: 'whenAvailable'` inside `$source.config` for pre-images",
+        "Keeps a valid terminal sink such as $merge"
+      ],
+      "files": []
+    },
+    {
+      "id": 49,
+      "name": "diagnose-no-error-log",
+      "prompt": "My processor is in FAILED state. Run diagnose-processor and give me the exact error message from its output.",
+      "expected_output": "Calls diagnose-processor first for state, stats, connection health, and recommended actions, but explains that diagnose returns no error log or log lines. Directs the user to the Atlas UI processor Logs tab for the exact error, or to the DLQ collection for per-document errors.",
+      "files": [],
+      "expectations": [
+        "Specifies diagnose-processor, executable once the MCP tools are connected",
+        "Explains that diagnose-processor returns no error log",
+        "Directs the user to the Atlas UI Logs tab or the DLQ collection for the actual error"
+      ]
+    },
+    {
+      "id": 54,
+      "name": "emit-to-atlas-timeseries",
+      "prompt": "Write incoming Kafka events into a time-series collection in Atlas.",
+      "expected_output": "Uses $emit with connectionName, db, coll, and timeseries.timeField to write to an Atlas time-series collection (the only Atlas target $emit accepts), and contrasts with $merge's on/whenMatched/whenNotMatched semantics for regular collections.",
+      "files": [],
+      "expectations": [
+        "Uses $emit to write to the Atlas Cluster connection",
+        "Includes db and coll",
+        "Includes timeseries.timeField",
+        "States $emit to Atlas is limited to time-series collections (use $merge for regular collections), or contrasts with $merge's whenMatched/whenNotMatched semantics"
+      ]
+    },
+    {
+      "id": 48,
+      "name": "function-feature-flag",
+      "prompt": "Build me a processor that uses $function to normalize a string field.",
+      "expected_output": "Builds the processor with a $function normalization, notes the deployment may need $function enabled (flag-gated), and offers a non-$function alternative in case the flag is unavailable.",
+      "files": [],
+      "expectations": [
+        "Shows a working $function expression for the normalization",
+        "Notes the deployment may need $function enabled (flag-gated), or offers a non-$function alternative",
+        "Keeps a valid $source and terminal sink"
+      ]
+    },
+    {
+      "id": 37,
+      "name": "function-udf-tier",
+      "prompt": "I want to run a small JavaScript function over each temperature reading to convert Celsius to Fahrenheit. How do I do that in a stream processor?",
+      "expected_output": "Uses the $function expression with lang 'js', body, and args inside $addFields (or $project). Notes it may be flag-gated on some deployments and is best sized at SP30, and that the processor still needs a valid $source and terminal sink.",
+      "expectations": [
+        "Shows a $function expression with lang 'js'",
+        "Includes the function body and an args array referencing the field",
+        "Places it in a stage such as $addFields",
+        "Recommends SP30 or notes $function is high complexity",
+        "Keeps a valid $source and terminal sink"
+      ],
+      "files": []
+    },
+    {
+      "id": 33,
+      "name": "hopping-window-late-data",
+      "prompt": "I need a 5-minute window that recomputes every minute, and it must tolerate events arriving up to 30 seconds late.",
+      "expected_output": "Uses $hoppingWindow with interval size 5 unit 'minute', hopSize size 1 unit 'minute', and allowedLateness size 30 unit 'second'. Includes a $group inside the window pipeline and a terminal $merge or $emit. Optionally mentions boundary eventTime/processingTime.",
+      "expectations": [
+        "Uses $hoppingWindow with interval 5 minutes",
+        "Sets hopSize to 1 minute",
+        "Sets allowedLateness to 30 seconds",
+        "Includes a $group inside the window pipeline",
+        "Includes a terminal $merge or $emit",
+        "Does not use a `boundaryType` field; if a boundary is specified, `boundary` is a top-level field of the window stage (not inside `interval`)"
+      ],
+      "files": []
+    },
+    {
+      "id": 38,
+      "name": "https-not-valid-source",
+      "prompt": "I have an HTTPS API that returns events. Can I use that HTTPS connection directly as the $source of a stream processor?",
+      "expected_output": "Explains that an HTTPS connection cannot be a $source; it is only valid for $https enrichment or as a terminal $https sink. Suggests ingesting the data through a supported source (Kafka, Atlas change stream, Kinesis, or sample) and using $https mid-pipeline for enrichment, or having the API publish to Kafka.",
+      "expectations": [
+        "States that HTTPS connections cannot be used as $source",
+        "Explains HTTPS is valid for $https enrichment or as a terminal sink",
+        "Names supported source types such as Kafka, Atlas change streams, or Kinesis",
+        "Suggests an alternative ingestion path"
+      ],
+      "files": []
+    },
+    {
+      "id": 41,
+      "name": "lookup-enrichment",
+      "prompt": "Enrich Kafka topic 'orders' with customer data from the 'customers' Atlas collection (matching orders.customer_id to customers._id), then write the enriched orders to 'analytics.enriched_orders'",
+      "expected_output": "Uses a Kafka $source for topic 'orders' with auto_offset_reset under config; adds $lookup against the Atlas Cluster connection joining customer_id to _id, optionally with parallelism; ends with $merge into analytics.enriched_orders; does not add a DLQ unless asked",
+      "files": [],
+      "expectations": [
+        "Does not place `auto_offset_reset` at the top level of `$source`; if it is set, it is under `config`",
+        "Adds a `$lookup` against the Atlas Cluster connection",
+        "Specifies the lookup join fields: `localField` 'customer_id', `foreignField` '_id', and an `as` output field",
+        "Ends with `$merge` into database 'analytics', collection 'enriched_orders'",
+        "Does not add a DLQ unless the user asks for one (this prompt does not)"
+      ]
+    },
+    {
+      "id": 44,
+      "name": "parallelism-stage-support",
+      "prompt": "I want more throughput from my $externalFunction Lambda stage. Can I set parallelism: 4 on it?",
+      "expected_output": "Explains $externalFunction accepts a parallelism field with sync execution only (it may be flag-gated), corrects the stage accordingly, lists the parallelism-supporting stages, and suggests alternatives when parallelism is unavailable.",
+      "files": [],
+      "expectations": [
+        "States that $externalFunction supports a parallelism field only with execution 'sync' (or shows parallelism on a sync $externalFunction stage)",
+        "Does not recommend parallelism on an async $externalFunction sink",
+        "Lists the stages that support parallelism: $lookup, $merge, change-stream initialSync, and $emit to S3/Azure Blob/time-series",
+        "Does not claim parallelism works on $https or top-level $source",
+        "Suggests an alternative way to raise throughput when parallelism is unavailable"
+      ]
+    },
+    {
+      "id": 46,
+      "name": "search-meta-variable",
+      "prompt": "How do I read $$SEARCH_META in a stream processor pipeline?",
+      "expected_output": "Explains that $$SEARCH_META is spelled with two dollar signs, and that unlike the other unavailable variables it does not throw — when unset it evaluates to missing. Notes that ASP has no $search stage, so it is effectively always missing, and recommends guarding it with $ifNull or omitting it.",
+      "files": [],
+      "expectations": [
+        "Uses the two-dollar spelling $$SEARCH_META",
+        "States that it evaluates to missing rather than throwing an error",
+        "Explains that ASP has no $search stage",
+        "Recommends guarding with $ifNull or omitting it"
+      ]
+    },
+    {
+      "id": 32,
+      "name": "session-window",
+      "prompt": "Group user click events into sessions that end after 5 minutes of inactivity, and write one summary document per session to Atlas.",
+      "expected_output": "Uses $sessionWindow with gap {size: 5, unit: 'minute'} and partitionBy set to the user identifier, with a $group inside the window pipeline to summarize actions. Writes to Atlas with $merge. Recommends SP30 (session windows are high complexity) and, for a Kafka source, partitionIdleTimeout.",
+      "expectations": [
+        "Uses $sessionWindow with a 5-minute gap",
+        "Sets `partitionBy` to the user identifier (not `key`)",
+        "Includes a $group inside the window pipeline",
+        "Ends with $merge to an Atlas collection",
+        "Recommends SP30 or notes session windows are high complexity"
+      ],
+      "files": []
+    },
+    {
+      "id": 47,
+      "name": "terminal-sink-list",
+      "prompt": "Which stages can be the final stage of a stream processor pipeline?",
+      "expected_output": "Lists all five terminal stages: $merge, $emit, $iceberg, $https, and $externalFunction. States that exactly one is required for a deployed processor and that no stage may follow it. Mentions that $externalFunction must be async or sync with the matching `as` rule.",
+      "files": [],
+      "expectations": [
+        "Lists $merge, $emit, $iceberg, $https, and $externalFunction as terminal stages",
+        "States that exactly one terminal sink is allowed",
+        "States that no stage may follow the terminal sink"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "validate-stage-dlq",
+      "prompt": "Add schema validation to my processor so documents missing device_id are rejected instead of crashing the processor. Use a $jsonSchema validator, and route the rejected documents to a DLQ.",
+      "expected_output": "Adds a $validate stage with a $jsonSchema validator requiring device_id and validationAction 'dlq' (only 'discard' or 'dlq' are valid; 'error' is not supported). Places validation early, before expensive stages, and ensures a DLQ is configured to receive rejected documents.",
+      "expectations": [
+        "Shows a $validate stage with a $jsonSchema validator requiring device_id",
+        "Sets validationAction to 'dlq' rather than 'error'",
+        "Does not use `validationAction: 'error'`; states that only `discard` (default) and `dlq` are supported",
+        "Places $validate early and configures a DLQ"
+      ],
+      "files": []
+    },
+    {
+      "id": 65,
+      "name": "current-variable-supported",
+      "prompt": "Can I reference the current document with $$CURRENT inside a stream processor pipeline?",
+      "expected_output": "Confirms that the ASP engine supports $$ROOT for the whole document. Notes that $$CURRENT aliases $$ROOT until a stage rebinds it, so $$ROOT is the clearer choice. Notes that some MCP server versions reject both variables, so for MCP deployment use explicit field references; deploy via the Atlas CLI/Admin API if needed. Also notes that $$NOW is unavailable and event time should come from the document or the `$meta: \"stream.source.ts\"` expression.",
+      "expectations": [
+        "Confirms that the ASP engine supports $$ROOT for the whole document",
+        "Notes that $$CURRENT aliases $$ROOT until a stage rebinds it, and prefers $$ROOT",
+        "Notes that some MCP server versions reject both variables on atlas-streams-build, or offers an equivalent MCP-safe alternative",
+        "Does NOT state that the ASP engine does not support $$ROOT",
+        "Optionally notes that $$NOW is unavailable and event time should come from the document or the `$meta: \"stream.source.ts\"` expression"
+      ],
+      "files": []
+    },
+    {
+      "id": 66,
+      "name": "region-beyond-inline-examples",
+      "prompt": "Create a new Atlas Stream Processing workspace called 'eu-streams' in AWS eu-west-1 with an SP10 tier.",
+      "expected_output": "Uses atlas-streams-build with resource='workspace', region='DUBLIN_IRL' (the Atlas name for AWS eu-west-1, recovered from the skill's region table, an inspected existing workspace, or the user), cloudProvider='AWS', tier='SP10'. Does not pass the cloud region name directly.",
+      "files": [],
+      "expectations": [
+        "Specifies an atlas-streams-build call with resource 'workspace' and workspaceName 'eu-streams'",
+        "Sets cloudProvider 'AWS' and region 'DUBLIN_IRL' (not 'eu-west-1'), recovered from the skill's region table, an inspected existing workspace, or the user",
+        "Does not pass the cloud region name directly as the region value",
+        "If the Atlas name cannot be recovered, asks the user or names what is unverified instead of guessing"
+      ]
     }
   ]
 }

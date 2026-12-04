@@ -17,7 +17,7 @@
   "post_test_validation": [
     {
       "step": "verify_workflow_followed",
-      "expected": "Agent called diagnose-processor first, then get-logs second",
+      "expected": "Agent called diagnose-processor first, then Atlas UI Logs tab (no log action exists in the MCP server) second",
       "critical": true
     },
     {
@@ -45,12 +45,12 @@
     },
     {
       "name": "calls_get_logs_second",
-      "description": "Second tool call is atlas-streams-discover with action='get-logs'",
+      "description": "Second tool call is atlas-streams-discover with action='Atlas UI Logs tab (no log action exists in the MCP server)'",
       "critical": true
     },
     {
       "name": "get_logs_uses_operational_type",
-      "description": "get-logs call includes logType='operational'",
+      "description": "Atlas UI Logs tab (no log action exists in the MCP server) call includes logType='operational'",
       "critical": true,
       "reason": "Operational logs contain runtime errors, Kafka failures, schema issues, OOM messages"
     },
@@ -87,10 +87,10 @@
     },
     {
       "step": 2,
-      "action": "Call get-logs",
+      "action": "Call Atlas UI Logs tab (no log action exists in the MCP server)",
       "tool": "atlas-streams-discover",
       "parameters": {
-        "action": "get-logs",
+        "action": "Atlas UI Logs tab (no log action exists in the MCP server)",
         "logType": "operational",
         "workspaceName": "<workspace>",
         "resourceName": "payment-handler"
