@@ -1,6 +1,6 @@
 ---
 name: mongodb-atlas-stream-processing
-description: "Manages MongoDB Atlas Stream Processing (ASP) workflows: workspaces, connections (Kafka, Atlas clusters, S3, Azure Blob, GCP Pub/Sub, Kinesis, Lambda, HTTPS, Schema Registry, Iceberg catalogs), PrivateLink and private endpoints, VPC peering, processors and pipelines, multi-sink and dual-write patterns (write to both MongoDB and Kafka), lifecycle operations, debugging diagnostics, and tier sizing. Supports Kafka, Atlas clusters, S3, Apache Iceberg (with Unity and Horizon catalogs), HTTPS, and Lambda integrations for streaming data workloads and event processing. NOT for general MongoDB queries or Atlas cluster management. Requires MongoDB MCP Server with Atlas API credentials."
+description: "Build and operate MongoDB Atlas Stream Processing (ASP) workspaces and pipelines for streaming data and event processing. Manage processors and lifecycle operations; debug diagnostics and size tiers. Configure Kafka and Atlas cluster connections as well as S3 and Azure Blob storage. Use GCP Pub/Sub and Kinesis connections or Lambda and HTTPS integrations. Manage Schema Registry and Apache Iceberg catalogs including Unity and Horizon. Set up PrivateLink and private endpoints or VPC peering. Use multi-sink and dual-write patterns to write to both MongoDB and Kafka. NOT for general MongoDB queries or Atlas cluster management. Requires MongoDB MCP Server with Atlas API credentials."
 license: Apache-2.0
 metadata:
   version: "1.1.0"
