@@ -1,6 +1,6 @@
 ---
 name: mongodb-atlas-stream-processing
-description: "Manages MongoDB Atlas Stream Processing (ASP) workflows. Handles workspace provisioning, data source/sink connections, processor lifecycle operations, debugging diagnostics, and tier sizing. Supports Kafka, Atlas clusters, S3, Apache Iceberg (with Unity and Horizon catalogs), HTTPS, and Lambda integrations for streaming data workloads and event processing. NOT for general MongoDB queries or Atlas cluster management. Requires MongoDB MCP Server with Atlas API credentials."
+description: "Use before any atlas-streams-* tool call and when working with MongoDB Atlas Stream Processing (ASP): workspaces, processors, pipelines, or connections to Kafka, Kinesis, S3, Azure Blob, GCP Pub/Sub, Apache Iceberg, HTTPS, or Lambda, plus PrivateLink and VPC peering. Covers creating, changing, starting, stopping, or deleting them, debugging processors, and tier sizing and billing. NOT for general MongoDB queries or Atlas cluster management."
 license: Apache-2.0
 metadata:
   version: "1.1.0"
@@ -15,11 +15,15 @@ Build, operate, and debug Atlas Stream Processing (ASP) pipelines using four MCP
 ## Prerequisites
 
 This skill requires the **MongoDB MCP Server** connected with:
-- Atlas API credentials (`apiClientId` and `apiClientSecret`)
+- Atlas API credentials (`apiClientId` and `apiClientSecret`) for a service account with the `Project Stream Processing Owner` role on the streams project rather than `Organization Owner` ([access roles](https://www.mongodb.com/docs/atlas/atlas-stream-processing/security/))
 
 The 4 tools: `atlas-streams-discover`, `atlas-streams-build`, `atlas-streams-manage`, `atlas-streams-teardown`.
 
 **All operations require an Atlas project ID.** If unknown, call `atlas-list-projects` first to find your project ID.
+
+**Read-only mode:** if the MCP server runs with `--readOnly`, only `atlas-streams-discover` is registered. `build`, `manage`, and `teardown` do not appear in the tool list; explain the restriction and give the user the equivalent Atlas UI or Admin API steps.
+
+**Defaults over questions.** When a create request omits a name or a field you can derive, pick a sensible default (a purpose-based name, region near the data, SP10, `test` as the database), state each choice, and proceed. Ask only for choices that are expensive to reverse. When composing without the tools, write the call with placeholders (`<project-id>`) rather than blocking on them.
 
 ## If MCP tools are unavailable
 
@@ -36,174 +40,84 @@ If the MongoDB MCP Server is not connected or the streams tools are missing, see
 | `inspect-connection` | Check connection state, config, health |
 | `list-processors` | See all processors in a workspace |
 | `inspect-processor` | Check processor state, pipeline, config |
-| `diagnose-processor` | Full health report: state, stats, errors |
-| `get-networking` | PrivateLink and VPC peering details. Optional: `cloudProvider` + `region` to get Atlas account details for PrivateLink setup |
+| `diagnose-processor` | Health report: state, stats, and connection states. A missing health warning doesn't mean healthy: compare the input, output, and DLQ counts yourself. It carries no error text: per-document errors are in the DLQ collection, and the rest are in the [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#stream-processing-logs). For a stopped processor, mention its free checkpoint retention (`stop-processor` row) |
+| `get-networking` | Project-level PrivateLink endpoints. Pass `cloudProvider` and `region` together to get Atlas account details for PrivateLink setup. **It does not list VPC peerings** — peerings are only accepted/rejected (`manage`) or torn down (`teardown`) |
 
-**Pagination** (all list actions): `limit` (1-100, default 20), `pageNum` (default 1).
-**Response format**: `responseFormat` — `"concise"` (default for list actions) or `"detailed"` (default for inspect/diagnose).
-**Parameter naming:** `inspect-processor`, `inspect-connection`, and `diagnose-processor` take `resourceName` (not `processorName` or `connectionName`).
+**Response format**: `responseFormat` applies only to the list actions (`"concise"` default) and to `inspect-workspace` (`"detailed"` default). `inspect-connection`, `inspect-processor`, and `diagnose-processor` are always detailed: the field is accepted but ignored, not rejected. `detailed` enlarges only the text block; structured output stays concise, so read the text for full configs.
+
+**Naming the target**: discover, manage, and teardown actions name a processor or connection with `resourceName`, alongside `workspaceName` (a PrivateLink or peering teardown takes its ID as `resourceName`, with no workspace); build names a new one with `processorName` or `connectionName`.
 
 ### atlas-streams-build — ALL create operations
 | Resource | Key parameters |
 |----------|---------------|
-| `workspace` | `cloudProvider`, `region`, `tier` (default SP10), `includeSampleData` |
-| `connection` | `connectionName`, `connectionType` (Kafka/Cluster/S3/Https/Kinesis/Lambda/SchemaRegistry/DataCatalog/AzureBlobStorage/Sample), `connectionConfig` |
-| `processor` | `processorName`, `pipeline` (must start with `$source`, end with `$merge`/`$emit`/`$iceberg`), `dlq`, `autoStart` |
+| `workspace` | `cloudProvider`, `region` (a streams label, not the cloud name; a raw name such as `us-central1` fails with a `dataProcessRegion` error: AWS `us-east-1` is `VIRGINIA_USA`, GCP `us-central1` is `US_CENTRAL1`, Azure stays `eastus2`; use only a label from the [Region Mapping Reference](references/connection-configs.md#region-mapping-reference), including when retrying after a `dataProcessRegion` error), `tier` (default SP10), `includeSampleData: false`; for sample data, add a `Sample` connection to the workspace |
+| `connection` | `connectionName`, `connectionType`, `connectionConfig` |
+| `processor` | `processorName`, `pipeline` (`$source` first, exactly one sink last; see Chained processors), `dlq` (see **DLQ** under MCP Tool Behaviors), `autoStart`, `processorTier` (defaults to the workspace tier), `autoscaling` |
 | `privatelink` | `privateLinkConfig` (project-level, not tied to a specific workspace) |
 
-**Field mapping — only fill fields for the selected resource type:**
-
-- **resource = "workspace":** Fill: `projectId`, `workspaceName`, `cloudProvider`, `region`, `tier`, `includeSampleData`. Leave empty: all connection and processor fields.
-- **resource = "connection":** Fill: `projectId`, `workspaceName`, `connectionName`, `connectionType`, `connectionConfig`. Leave empty: all workspace and processor fields. (See [references/connection-configs.md](references/connection-configs.md) for type-specific schemas.)
-- **resource = "processor":** Fill: `projectId`, `workspaceName`, `processorName`, `pipeline`, `dlq` (recommended), `autoStart` (optional). Leave empty: all workspace and connection fields. (See [references/pipeline-patterns.md](references/pipeline-patterns.md) for pipeline examples.)
-- **resource = "privatelink":** Fill: `projectId`, `privateLinkConfig`. Note: PrivateLink is **project-level**, not workspace-level. `workspaceName` is not required — omit it. Leave empty: all connection and processor fields.
+**Names** derived from Kafka topics often contain dots, which the tool rejects before any API call.
 
 ### atlas-streams-manage — ALL update/state operations
 | Action | Notes |
 |--------|-------|
-| `start-processor` | Begins billing. Optional `tier` override, `resumeFromCheckpoint` |
-| `stop-processor` | Stops billing. Retains state 45 days |
-| `modify-processor` | Processor must be stopped first. Change pipeline, DLQ, or name |
-| `update-workspace` | Change tier or region |
-| `update-connection` | Update config (networking is immutable — must delete and recreate) |
+| `start-processor` | Begins billing. Optional `tier` override (capped by the workspace `streamConfig.maxTierSize`), `resumeFromCheckpoint` (a **start** parameter, not a modify one; `false` drops all window state, so warn the user first), `autoscaling`. **If start returns an error**, run `inspect-processor` before reporting it as failed: a start that returned an error can still be proceeding server-side, so tell the user and offer `stop-processor` |
+| `stop-processor` | Stops billing. Retains state 45 days at no charge, then discards checkpoints. On a STOPPED or CREATED processor it is a no-op, so it is safe to call before a modify |
+| `modify-processor` | Works in any state **except** STARTED — CREATED, STOPPED, and FAILED are all modifiable. Change pipeline, DLQ, name, tier, or autoscaling. Some changes are blocked while `resumeFromCheckpoint` is true (the start default), such as changing a window's type or interval or modifying `$source` ([limitations](https://www.mongodb.com/docs/atlas/atlas-stream-processing/manage-stream-processor/#limitations)); the API rejects them as checkpoint-incompatible. For those, stop the processor, then start it with `resumeFromCheckpoint: false` (it drops window state: warn the user first). If modify is rejected for another reason, export the pipeline, warn that deletion discards checkpoints and window state, confirm with the user, then delete and recreate |
+| `update-workspace` | Change tier or region (`newTier` maps to Admin API `streamConfig.tier` and sets the default for new processors; resize an existing processor with stop, then start with `tier`). A region change requires the workspace to have **zero processors**; warn that deleting them discards checkpoints and window state, export the pipelines, and confirm with the user before deleting |
+| `update-connection` | Update config. Rejected while a processor that isn't CREATED, STOPPED, or FAILED uses the connection, so stop those first (for example, to rotate credentials). Auth/credentials are updatable; networking, connection **type**, and **region** are immutable — delete and recreate. DataCatalog: `catalogProvider` cannot change, and a new `catalogUrl` needs the secret re-sent |
 | `accept-peering` / `reject-peering` | VPC peering management |
-
-**Field mapping** — always fill `projectId`, `workspaceName`, then by action:
-
-- `"start-processor"` → `resourceName`. Optional: `tier`, `resumeFromCheckpoint`, `startAtOperationTime` (ISO 8601 timestamp to resume from a specific point)
-- `"stop-processor"` → `resourceName`
-- `"modify-processor"` → `resourceName`. At least one of: `pipeline`, `dlq`, `newName`
-- `"update-workspace"` → `newRegion` or `newTier`
-- `"update-connection"` → `resourceName`, `connectionConfig`. **Exception: networking config (e.g., PrivateLink) cannot be modified after creation** — delete and recreate.
-- `"accept-peering"` → `peeringId`, `requesterAccountId`, `requesterVpcId`
-- `"reject-peering"` → `peeringId`
-
-**State pre-checks:**
-- `start-processor` → errors if processor is already STARTED
-- `stop-processor` → no-ops if already STOPPED or CREATED (not an error)
-- `modify-processor` → errors if processor is STARTED (must stop first)
-
-**Processor states:** `CREATED` → `STARTED` (via start) → `STOPPED` (via stop). Can also enter `FAILED` on runtime errors. Modify requires STOPPED or CREATED state.
-
-**Teardown safety checks:**
-- **Processor deletion** → auto-stops before deleting (no need to stop manually first)
-- **Connection deletion** → blocks if any running processor references it. Stop/delete referencing processors first.
-- **Workspace deletion** → See detailed workflow below (lines 108-111).
 
 ### atlas-streams-teardown — ALL delete operations
 | Resource | Safety behavior |
 |----------|----------------|
-| `processor` | Auto-stops before deleting |
-| `connection` | Blocks if referenced by running processor |
-| `workspace` | Cascading delete of all connections and processors |
+| `processor` | Stops it first if STARTED, then deletes |
+| `connection` | Blocked by the same processors as `update-connection`, counting DLQ use too. Idle processors don't block it and lose the connection, so list processors and their DLQ settings first |
+| `workspace` | Blocked while the workspace has any processor, in any state (only the Atlas UI delete removes processors with it). Export the pipelines, confirm with the user, and delete each processor first; connections go with the workspace |
 | `privatelink` / `peering` | Remove networking resources |
 
-**Field mapping** — always fill `projectId`, `resource`, then:
-
-- `resource: "workspace"` → `workspaceName`
-- `resource: "connection"` or `"processor"` → `workspaceName`, `resourceName`
-- `resource: "privatelink"` or `"peering"` → `resourceName` (the ID). These are project-level resources, not tied to a specific workspace.
+**Routing phrases that map to these tools:** "VPC peering request" → `accept-peering`/`reject-peering`; "remove/tear down peering" → `teardown` with `resource: "peering"`; "PrivateLink for S3/Kinesis/Azure/GCP" or "private endpoint" → `build` with `resource: "privatelink"`; "write to MongoDB and Kafka" / "multiple sinks" / "fan out" → the chained-processors pattern (one terminal sink per pipeline). These requests are stream-processing work — use these tools, not cloud-provider CLIs.
 
 **Before deleting a workspace**, inspect it first:
-1. `atlas-streams-discover` → `inspect-workspace` — get connection/processor counts
-2. Present to user: "Workspace X contains N connections and M processors. Deleting permanently removes all. Proceed?"
-3. Wait for confirmation before calling `atlas-streams-teardown`
+1. `atlas-streams-discover` → `inspect-workspace` for the connection count, and `list-processors` for the processor count
+2. Present to user: "Workspace X contains N connections and M processors. I'll export and delete the processors first, then the workspace and its connections are removed permanently. Proceed?"
+3. Wait for confirmation, delete the processors, then call `atlas-streams-teardown` for the workspace
 
-## CRITICAL: Validate Before Creating Processors
+## Verify Stages Against the Docs
 
-**You MUST call `search-knowledge` before composing any processor pipeline.** This is not optional.
-- **Field validation:** Query with the sink/source type, e.g. "Atlas Stream Processing $emit S3 fields" or "Atlas Stream Processing Kafka $source configuration". This catches errors like `prefix` vs `path` for S3 `$emit`.
-- **Pattern examples:** Query with `dataSources: [{"name": "devcenter"}]` for working pipelines, e.g. "Atlas Stream Processing tumbling window example".
+**Verify, then compose.** When a request means composing or changing a stage or field, or deciding whether something is supported, fetch the stage's docs page before your first build or modify call and before any reply that shows a stage, and cite it. If your client loads tools on demand, load the web fetch tool together with the `atlas-streams-*` tools. The lookup holds for the whole task, through an auth error, a missing processor or connection, a wait for user input, or no MCP server; a processor already in the workspace confirms a shape, not the docs.
 
-Also fetch examples from the official ASP examples repo when building non-trivial processors: **https://github.com/mongodb/ASP_example** (quickstarts, example processors, Terraform examples). Start with `example_processors/README.md` for the full pattern catalog.
+1. Open both list pages in full and match by description: [stages](https://www.mongodb.com/docs/atlas/atlas-stream-processing/stream-aggregation-stages.md), [operators](https://www.mongodb.com/docs/atlas/atlas-stream-processing/stream-aggregation-operators.md). `$iceberg` has its own page: [sp-agg-iceberg.md](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-iceberg.md). Take docs URLs only from these list pages; any docs URL serves markdown with `.md` appended.
+2. Take the syntax block from the page the list links, not from memory.
+3. If the page won't load: with the MCP server connected, make one `search-knowledge` call naming the stage and field (a `github.com/mongodb/agent-skills` result is this skill, not confirmation); then look for a working example in [ASP_example](https://github.com/mongodb/ASP_example) (`example_processors/README.md`) and report it as "not docs-verified; matches ASP_example `<file>`" (the docs win where they disagree); otherwise give your best reading, flagged unverified.
 
-Key quickstarts:
-| Quickstart | Pattern |
-|-----------|---------|
-| `00_hello_world.json` | Inline `$source.documents` with `$match` (zero infra, ephemeral) |
-| `01_changestream_basic.json` | Change stream → tumbling window → `$merge` to Atlas |
-| `03_kafka_to_mongo.json` | Kafka source → tumbling window rollup → `$merge` to Atlas |
-| `04_mongo_to_mongo.json` | Chained processors: rollup → archive to separate collection |
-| `05_kafka_tail.json` | Real-time Kafka topic monitoring (sinkless, like `tail -f`) |
+**"Unsupported" needs the stage lists.** Only the [stages](https://www.mongodb.com/docs/atlas/atlas-stream-processing/stream-aggregation-stages.md) or [operators](https://www.mongodb.com/docs/atlas/atlas-stream-processing/stream-aggregation-operators.md) list page, or a field's own page, can show that something is unsupported. A 404, a failed fetch, or a page or reference file that doesn't mention it cannot. Check the stages list before answering "can stream processing do X?" or proposing a workaround outside the processor.
+
+**Without the MCP server**, carry the design through from these rules and the docs, and state the tool call the user would run.
 
 ## Pipeline Rules & Warnings
 
-**`$$ROOT` is supported** — use it in `$addFields`, `$group`, or `$replaceRoot` when you need the whole document.
+**Docs decide names; this skill decides tool calls.** These rules can lag the product. Where the docs disagree with them about names, fields, or whether something is supported, follow the docs, checked with the lookup procedure above. How to call the `atlas-streams-*` tools is decided by this skill, not the docs.
 
-**Invalid constructs** — these are NOT valid in streaming pipelines:
-- **`$$NOW`**, **`$$CURRENT`** — NOT available in stream processing. NEVER use these. For event time, use `{"$meta": "stream.source.ts"}` (the source record timestamp) or a timestamp field from the event payload.
-- **HTTPS connections as `$source`** — HTTPS is for `$https` enrichment or sink only, NOT as a data source
-- **Kafka `$source` without `topic`** — topic field is required
-- **Pipelines without a sink** — terminal stage (`$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction` async) required for deployed processors (sinkless only works via `sp.process()`)
-- **Lambda as `$emit` target** — Lambda uses `$externalFunction` (mid-pipeline enrichment), not `$emit`
-- **`$validate` with `validationAction: "error"`** — crashes processor; use `"dlq"` instead
+**Engine facts:** ASP supports `$$ROOT` for the whole document (`$$CURRENT` aliases it until a stage rebinds it, so prefer `$$ROOT`; build-time limits are under "Pipeline validation at build time"). `$$NOW`, `$$CLUSTER_TIME`, and `$$USER_ROLES` are unavailable (`$$NOW` substitute: `{"$currentDate": {}}` for processing time, `{"$meta": "stream.source.ts"}` or a payload field for event time). `$$SEARCH_META` evaluates to missing rather than throwing. `$where` and `$accumulator` are rejected. `$function` may be flag-gated on some deployments; if rejected, ask MongoDB support or use an alternative expression. `$createUUID` is available: `{"eventId": {"$createUUID": {}}}`.
 
-**Required fields by stage:**
-- **`$source` (change stream)**: include `fullDocument: "updateLookup"` to get the full document content
-- **`$source` (Kinesis)**: use `stream` (NOT `streamName` or `topic`)
-- **`$emit` (Kinesis)**: MUST include `partitionKey`
-- **`$emit` (S3)**: use `path` (NOT `prefix`)
-- **`$iceberg`**: terminal stage (not `$emit`); needs `connectionName`, `path`, `databaseName`, `tableName`, plus `bucket` (S3) or `container` (Azure Blob). `catalog.type` of `unity`/`horizon` also needs `catalog.connectionName` and `catalog.warehouse`. Requires SP10+.
-- **`$https`**: must include `connectionName`, `path`, `method`, `as`, `onError: "dlq"`
-- **`$externalFunction`**: must include `connectionName`, `functionName`, `execution`, `as`, `onError: "dlq"`
-- **`$validate`**: must include `validator` with `$jsonSchema` and `validationAction: "dlq"`
-- **`$lookup`**: include `parallelism` setting (e.g., `parallelism: 2`) for concurrent I/O
-- **AWS connections** (S3, Kinesis, Lambda): IAM role ARN must be registered via Atlas Cloud Provider Access first. Always confirm this with user. See [references/connection-configs.md](references/connection-configs.md) for details.
+**Sources and sinks** (a cache of the linked pages; if a build or modify call rejects one of these fields, or the page says otherwise, the page wins): HTTPS is not a `$source`; the Https connection powers [`$https`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-https.md), which **enriches documents mid-pipeline** (response stored via `as`) and can also be the terminal sink; Kafka sources need `topic` and Kafka sinks use `$emit`; Lambda uses [`$externalFunction`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-externalfunction.md), and an async `$externalFunction` omits `as`; [`$validate`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-validate.md) supports only `"discard"` or `"dlq"`. Sharp edges: Kinesis [`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md) uses `stream` plus `config.consumerARN` (an Enhanced Fan-Out consumer registered before creation) and [`$emit`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-emit.md) needs `partitionKey`; a windowed pipeline's source needs an idle timeout (`partitionIdleTimeout` for Kafka, `shardIdleTimeout` for Kinesis, e.g. `{"size": 30, "unit": "second"}`), or an idle partition or shard holds every window open; S3 `$emit` uses `path`, not `prefix`; change-stream `$source` takes `config.fullDocument: "updateLookup"` for full documents.
 
-See [references/pipeline-patterns.md](references/pipeline-patterns.md) for stage field examples with JSON syntax.
-
-**DataCatalog connection:** `connectionType` must be `"DataCatalog"` with `catalogProvider` (`DATABRICKS_UNITY` or `SNOWFLAKE_HORIZON`) and `catalogUrl`. Reference it from `$iceberg.catalog.connectionName`; it is not a `$source` or sink itself. See [references/connection-configs.md](references/connection-configs.md#datacatalog) for fields.
-
-**SchemaRegistry connection:** `connectionType` must be `"SchemaRegistry"` (not `"Kafka"`). Schema type values are case-sensitive (use lowercase `avro`, not `AVRO`). See [references/connection-configs.md](references/connection-configs.md#schemaregistry) for required fields and auth types.
+Per-stage field lists and JSON syntax: check the stage's docs page (procedure above) and [references/pipeline-patterns.md](references/pipeline-patterns.md). Confirm AWS IAM roles are registered through Atlas Cloud Provider Access before creating connections. SchemaRegistry and DataCatalog connections: see [references/connection-configs.md](references/connection-configs.md).
 
 ## MCP Tool Behaviors
 
-**Elicitation:** When creating connections, the build tool auto-collects missing sensitive fields (passwords, bootstrap servers) via MCP elicitation. Do NOT ask the user for these — let the tool collect them.
+**Elicitation:** To keep connection secrets out of the chat, send the minimal create (`resource: "connection"` with only `projectId`, `workspaceName`, `connectionName`, and `connectionType`) and let the server prompt for what's missing; asking for config in chat first suppresses the prompt and puts secrets in the transcript. You see only the redacted result, so run `inspect-connection` to verify what landed. Kafka prompts in two rounds: the mechanism, then its credentials. HTTPS headers are not part of the prompt: ask for them in chat and pass `connectionConfig.headers`; header values such as `Authorization` and `X-API-Key` are redacted in tool output. If no prompt appears (a missing-field error, or the user saw none), ask in chat only for non-secret fields and have the user enter secrets in the Atlas UI or a client that supports elicitation.
 
-**Auto-normalization:**
-- `bootstrapServers` array → auto-converted to comma-separated string
-- `schemaRegistryUrls` string → auto-wrapped in array
-- `dbRoleToExecute` → defaults to `{role: "readWriteAnyDatabase", type: "BUILT_IN"}` for Cluster connections
+If Cluster `dbRoleToExecute` is omitted the tool silently substitutes the broad built-in role `readWriteAnyDatabase` (read/write on every database in the cluster). The field takes a single `{role, type}` — built-in roles through this field are cluster-wide; there is no per-database built-in scoping. To scope, create a role in Atlas (`read` on the source database plus `write` on the sink database) and pass `{role: "<that-role-name>", type: "CUSTOM"}` — a CUSTOM role must already exist in Atlas, so this costs the user one step. Always pass `dbRoleToExecute` explicitly: derive the role from the pipeline, state the choice and the tradeoff, and proceed with the create.
 
-**Workspace creation:** `includeSampleData` defaults to `true`, which auto-creates the `sample_stream_solar` connection.
+**Pipeline validation at build time** (`atlas-streams-build` only):
+- The **first stage must be `$source`**, and pipelines containing `$$NOW` or `$$CURRENT` are rejected. Work around with explicit fields, or deploy via `modify-processor`/the Admin API, which skip this validator. (`$$CLUSTER_TIME` and `$$USER_ROLES` are not in this validator — the engine rejects them when the processor starts.)
+- Every referenced connection — including the DLQ connection — is checked to exist.
+- Check yourself that the pipeline ends with exactly one sink: the API and engine require it, and this validator covers only the first stage.
 
-**Region naming:** The `region` field uses Atlas-specific names that differ by cloud provider. Using the wrong format returns a cryptic `dataProcessRegion` error.
+**DLQ:** Add one when the user asks for it or a stage needs it, and offer one for production processors: without a DLQ, failing documents are dropped. If any stage's effective `onError` is `"dlq"` (`$https` defaults to it), include the actual `dlq: {connectionName, db, coll}` block in the processor; a DLQ described only in prose drops those documents.
 
-| Provider | Cloud Region | Streams `region` Value |
-|----------|-------------|----------------------|
-| **AWS** | us-east-1 | `VIRGINIA_USA` |
-| **AWS** | us-east-2 | `OHIO_USA` |
-| **AWS** | eu-west-1 | `DUBLIN_IRL` |
-| **GCP** | us-central1 | `US_CENTRAL1` |
-| **GCP** | europe-west1 | `EUROPE_WEST1` |
-| **Azure** | eastus | `eastus` |
-| **Azure** | westeurope | `westeurope` |
-
-See [references/connection-configs.md](references/connection-configs.md) for the full region mapping table. If unsure, inspect an existing workspace with `atlas-streams-discover` → `inspect-workspace` and check `dataProcessRegion.region`.
-
-## Connection Capabilities — Source/Sink Reference
-
-Know what each connection type can do before creating pipelines:
-
-| Connection Type | As Source ($source) | As Sink ($merge / $emit) | Mid-Pipeline | Notes |
-|-----------------|---------------------|--------------------------|--------------|-------|
-| **Cluster** | ✅ Change streams | ✅ $merge to collections | ✅ $lookup | Change streams monitor insert/update/delete/replace operations |
-| **Kafka** | ✅ Topic consumer | ✅ $emit to topics | ❌ | Source MUST include `topic` field |
-| **Sample Stream** | ✅ Sample data | ❌ Not valid | ❌ | Testing/demo only |
-| **S3** | ❌ Not valid | ✅ $emit to buckets; `$iceberg` (SP10+) | ❌ | Sink only - use `path` and `config.outputFormat` (no top-level `format`); `compression` under `config`. Supports AWS PrivateLink. |
-| **Https** | ❌ Not valid | ✅ $https as sink | ✅ $https enrichment | Can be used mid-pipeline for enrichment OR as final sink stage |
-| **AWSLambda** | ❌ Not valid | ✅ $externalFunction (async only) | ✅ $externalFunction (sync or async) | **Sink:** `execution: "async"` required. **Mid-pipeline:** `execution: "sync"` or `"async"` |
-| **AWS Kinesis** | ✅ Stream consumer | ✅ $emit to streams | ❌ | Similar to Kafka pattern |
-| **SchemaRegistry** | ❌ Not valid | ❌ Not valid | ✅ Schema resolution | **Metadata only** - used by Kafka connections for Avro schemas |
-| **AzureBlobStorage** | ❌ Not valid | ✅ $emit to containers; `$iceberg` (SP10+) | ❌ | Sink only - use `container` and `path`. Needs an existing Azure service principal with access to the storage account |
-| **DataCatalog** | ❌ Not valid | ❌ Not valid | ❌ | **Metadata only** - Unity or Horizon catalog referenced by `$iceberg.catalog.connectionName` |
-
-**Common connection usage mistakes to avoid:**
-- ❌ Using `$externalFunction` as sink with `execution: "sync"` → Must use `execution: "async"` for sink stage
-- ❌ Forgetting change streams exist → Atlas Cluster is a powerful source, not just a sink
-- ❌ Using `$merge` with Kafka → Use `$emit` for Kafka sinks
-
-See [references/connection-configs.md](references/connection-configs.md) for detailed connection configuration schemas by type.
+On create, autoscaling is passed in processor `options`; on modify, omission preserves it and `{enabled: false}` disables it.
 
 ## Core Workflows
 
@@ -211,76 +125,35 @@ See [references/connection-configs.md](references/connection-configs.md) for det
 1. `atlas-streams-discover` → `list-workspaces` (check existing)
 2. `atlas-streams-build` → `resource: "workspace"` (region near data, SP10 for dev)
 3. `atlas-streams-build` → `resource: "connection"` (for each source/sink/enrichment)
-4. **Validate connections:** `atlas-streams-discover` → `list-connections` + `inspect-connection` for each — verify names match targets, present summary to user
-5. Call `search-knowledge` to validate field names. Fetch relevant examples from https://github.com/mongodb/ASP_example
-6. `atlas-streams-build` → `resource: "processor"` (with DLQ configured)
-7. `atlas-streams-manage` → `start-processor` (warn about billing)
+4. **Validate connections:** `list-connections`, then `inspect-connection` for each (Safety Rules)
+5. Settle stage and field names with the docs lookup above; for a non-trivial processor, start from an ASP_example pipeline (see [references/pipeline-patterns.md](references/pipeline-patterns.md))
+6. `atlas-streams-build` → `resource: "processor"`
+7. `atlas-streams-manage` → `start-processor`
 
 ### Workflow Patterns
 
-**Incremental pipeline development (recommended):**
-See [references/development-workflow.md](references/development-workflow.md) for the full 5-phase lifecycle.
-1. Start with basic `$source` → `$merge` pipeline (validate connectivity)
-2. Add `$match` stages (validate filtering)
-3. Add `$addFields` / `$project` transforms (validate reshaping)
-4. Add windowing or enrichment (validate aggregation logic)
-5. Add error handling / DLQ configuration
-
-**Modify a processor pipeline:**
-1. `atlas-streams-manage` → `action: "stop-processor"` — **processor MUST be stopped first**
-2. `atlas-streams-manage` → `action: "modify-processor"` — provide new pipeline
-3. `atlas-streams-manage` → `action: "start-processor"` — restart
+**Incremental pipeline development (recommended):** start from `$source` → `$merge` and add one stage type at a time; the steps are in [references/development-workflow.md](references/development-workflow.md).
 
 **Debug a failing processor:**
-1. `atlas-streams-discover` → `diagnose-processor` — one-shot health report. Always call this first.
-2. **Commit to a specific root cause.** Match symptoms to diagnostic patterns:
-   - **Error 419 + "no partitions found"** → Kafka topic doesn't exist or is misspelled
-   - **State: FAILED + multiple restarts** → connection-level error (bypasses DLQ), check connection config
-   - **State: STARTED + zero output + windowed pipeline** → likely idle Kafka partitions blocking window closure; add `partitionIdleTimeout` to Kafka `$source` (e.g., `{"size": 30, "unit": "second"}`)
-   - **State: STARTED + zero output + non-windowed** → check if source has data; inspect Kafka offset lag
-   - **High memoryUsageBytes approaching tier limit** → OOM risk; recommend higher tier
-   - **DLQ count increasing** → per-document errors; use MongoDB `find` on DLQ collection
-   See [references/output-diagnostics.md](references/output-diagnostics.md) for the full pattern table.
-3. Classify processor type before interpreting output volume (alert vs transformation vs filter).
-4. Provide concrete, ordered fix steps specific to the diagnosed root cause. Do NOT present a list of hypothetical scenarios.
-5. Always direct the user to the Atlas UI for detailed operational logs: **Atlas → Stream Processing → Workspace → Processor → Logs tab**.
+1. `atlas-streams-discover` → `diagnose-processor` — always first. It carries no error text; its row above says where the errors are.
+2. Identify the likely cause from evidence; if inconclusive, state what evidence is needed rather than guessing.
+3. Use [references/output-diagnostics.md](references/output-diagnostics.md) to interpret symptoms, then give ordered fix or evidence-gathering steps.
 
 ### Chained processors (multi-sink pattern)
-**CRITICAL: A single pipeline can only have ONE terminal sink** (`$merge`, `$emit`, or `$iceberg`). When users request multiple output destinations (e.g., "write to Atlas AND emit to Kafka"), you MUST acknowledge the single-sink constraint and propose chained processors using an intermediate destination. See [references/pipeline-patterns.md](references/pipeline-patterns.md) for the full pattern with examples.
+**A pipeline has exactly one terminal sink** (`$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction`). When users ask for several destinations (e.g., "write to Atlas and emit to Kafka"), say so and propose chained processors through an intermediate destination. Intermediate choices are in [references/pipeline-patterns.md](references/pipeline-patterns.md).
 
-## Pre-Deploy & Post-Deploy Checklists
+## Tiers & Billing
 
-See [references/development-workflow.md](references/development-workflow.md) for the complete pre-deploy quality checklist (connection validation, pipeline validation) and post-deploy verification workflow.
-
-## Tier Sizing & Performance
-
-See [references/sizing-and-parallelism.md](references/sizing-and-parallelism.md) for tier specifications, parallelism formulas, complexity scoring, and performance optimization strategies.
-
-## Troubleshooting
-
-See [references/development-workflow.md](references/development-workflow.md) for the complete troubleshooting table covering processor failures, API errors, configuration issues, and performance problems.
-
-## Billing & Cost
-
-**Atlas Stream Processing has no free tier.** All deployed processors incur continuous charges while running.
-
-- Charges are per-hour, calculated per-second, only while the processor is running
-- `stop-processor` stops billing; stopped processors retain state for 45 days at no charge
-- **For prototyping without billing:** Use `sp.process()` in mongosh — runs pipelines ephemerally without deploying a processor
-- See `references/sizing-and-parallelism.md` for tier pricing and cost optimization strategies
+Atlas **enforces** the minimum tier the engine reports for a pipeline, on start and on modify (including the autoscaling `minTier`). `$function` and `$sessionWindow` pipelines are best sized at **SP30**. **There is no free tier**; `sp.process()` in mongosh prototypes a pipeline without deploying one. Tier specs, parallelism, sizing, and pricing are in [references/sizing-and-parallelism.md](references/sizing-and-parallelism.md).
 
 ## Safety Rules
 
-- `atlas-streams-teardown` and `atlas-streams-manage` require user confirmation — do not bypass
-- **BEFORE calling `atlas-streams-teardown` for a workspace**, you MUST first inspect the workspace with `atlas-streams-discover` to count connections and processors, then present this information to the user before requesting confirmation
-- **BEFORE creating any processor**, you MUST validate all connections per the "Pre-Deployment Validation" section in [references/development-workflow.md](references/development-workflow.md)
-- Deleting a workspace removes ALL connections and processors permanently
-- After stopping a processor, state is preserved 45 days — then checkpoints are discarded
-- `resumeFromCheckpoint: false` drops all window state — warn user first
+- `atlas-streams-teardown` and `atlas-streams-manage` require user confirmation. An explicit "start X" in the user's message is not the confirmation: state what the action will do, show the exact call you would make (tool, action or resource, and arguments), and get an explicit go-ahead first. The server prompts for confirmation only when the client supports elicitation; otherwise these tools run at once, so your go-ahead step is the only gate. `atlas-streams-build` is never confirmation-gated, so `autoStart: true` starts billing with no server prompt
+- **Before creating any processor**, validate all connections per "Pre-Deployment Connection Validation" in [references/development-workflow.md](references/development-workflow.md)
 - Moving processors between workspaces is not supported (must recreate)
-- Dry-run / simulation is not supported — explain what you would do and ask for confirmation
 - Always warn users about billing before starting processors
-- Store API authentication credentials in connection settings, never hardcode in processor pipelines
+- Never hardcode API authentication credentials in processor pipelines — keep them in connection settings, where the MCP server redacts them from tool output
+- Never ask for, read, or put in a shell command the MCP server's own Atlas API credentials. They are redacted in its output, and Admin API steps run through the Atlas CLI with its own login
 
 ## Reference Files
 
@@ -288,6 +161,6 @@ See [references/development-workflow.md](references/development-workflow.md) for
 |------|-------------|
 | [`references/pipeline-patterns.md`](references/pipeline-patterns.md) | Building or modifying processor pipelines |
 | [`references/connection-configs.md`](references/connection-configs.md) | Creating connections (type-specific schemas) |
-| [`references/development-workflow.md`](references/development-workflow.md) | Following lifecycle management or debugging decision trees |
+| [`references/development-workflow.md`](references/development-workflow.md) | Lifecycle phases, the pre-deploy checklist, debugging trees, and the troubleshooting table |
 | [`references/output-diagnostics.md`](references/output-diagnostics.md) | Processor output is unexpected (zero, low, or wrong) |
 | [`references/sizing-and-parallelism.md`](references/sizing-and-parallelism.md) | Choosing tiers, tuning parallelism, or optimizing cost |
