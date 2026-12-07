@@ -86,12 +86,11 @@ Ask the user what the processor does, or inspect the pipeline:
 
 ### Step 3: Check operational logs
 
-- For detailed logs, direct the user to the Atlas UI: **Atlas → Stream Processing → Workspace → Processor → Logs tab**
-- Operational logs contain runtime errors: Kafka producer/consumer failures, schema serialization issues, OOM events, connection timeouts
+- When the `diagnose-processor` report has no error text, it is in the [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#stream-processing-logs). They contain runtime errors: Kafka producer/consumer failures, schema serialization issues, OOM events, connection timeouts
 
 ### Step 4: Check DLQ
 
-- Use MongoDB `count` tool on the DLQ collection
+- Use MongoDB `count` tool on the DLQ collection (DLQ document shape: [Dead Letter Queue](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#dead-letter-queue))
 - If DLQ has documents → use MongoDB `find` tool to inspect error messages
 - Growing DLQ means documents are being *rejected*, not that nothing is flowing
 
@@ -111,21 +110,21 @@ Ask the user what the processor does, or inspect the pipeline:
 
 ## Common Diagnostic Patterns
 
-After running `diagnose-processor`, match the symptoms to these patterns:
+Match the evidence to these patterns. `diagnose-processor` supplies state and stats; when its report lacks error text (such as "no partitions found") or restart history, get them from the operational logs.
 
 | Symptom | Root Cause | Fix |
 |---------|------------|-----|
 | **Error 419 + "no partitions found"** | Kafka topic doesn't exist or is misspelled | Verify topic name with Kafka broker; check connection config |
 | **State: FAILED + multiple restarts** | Connection-level error (bypasses DLQ) | Check operational logs for repeated error; fix connection config or pipeline |
-| **State: STARTED + zero output + windowed pipeline** | Idle Kafka partitions blocking window closure | Add `partitionIdleTimeout` to Kafka `$source` (e.g., `{"size": 30, "unit": "second"}`) |
+| **State: STARTED + zero output + windowed pipeline** | Idle Kafka partitions blocking window closure | Add the source idle timeout (SKILL.md, Pipeline Rules & Warnings) |
 | **State: STARTED + zero output + non-windowed** | Source has no data or filter too strict | Check if source (Kafka topic, collection) has data; review `$match` filters |
-| **High memoryUsageBytes approaching tier limit** | OOM risk — window state or pipeline too large | Upgrade to higher tier (see sizing-and-parallelism.md) |
+| **High `stats.stateSize` approaching tier memory** (from `inspect-processor`) | OOM risk — window state or pipeline too large | Upgrade to higher tier (see sizing-and-parallelism.md) |
 | **DLQ count increasing** | Per-document processing errors | Use MongoDB `find` on DLQ collection to inspect failed documents and error messages |
 
 **When providing fix steps:**
-- Commit to a specific root cause based on the evidence
-- Do NOT present a list of hypothetical scenarios
-- Provide concrete, ordered steps (e.g., "stop → modify pipeline to add partitionIdleTimeout → restart with resumeFromCheckpoint: false")
+- Name the most likely root cause the evidence supports, or state what evidence is needed
+- Provide concrete, ordered steps (e.g., "stop → modify pipeline to add partitionIdleTimeout → restart with resumeFromCheckpoint: false"). With resumeFromCheckpoint false, window state is dropped and a Kafka source resumes from its consumer group's committed offsets; `auto_offset_reset` applies only when the group has none ([`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md)).
+- When `diagnose-processor` is blocked, denied, or inconclusive, walk the symptom → cause → fix table and deliver, for each likely cause, the fix and the evidence (diagnose output field or log line) that would confirm it
 
 ## Contextual Factors
 
@@ -135,16 +134,4 @@ Before concluding there's a problem, consider:
 - **Seasonality:** Holiday periods, end-of-month spikes, etc.
 - **Source health:** Is the source (Kafka topic, collection) actually receiving data?
 - **Window timing:** Windowed processors only emit when the window closes — a 5-minute tumbling window outputs nothing for up to 5 minutes after start
-- **Idle partitions:** Kafka windows won't close if a partition has no data — check `partitionIdleTimeout`
 
-## Best Practice: Document Expected Behavior
-
-When creating processors, encourage users to use descriptive names that indicate the processor type:
-
-| Name pattern | Type indication |
-|-------------|-----------------|
-| `fraud-detector` | Alert — low output expected |
-| `order-enricher` | Transformation — 1:1 output expected |
-| `quality-filter` | Filter — variable output expected |
-| `iot-5min-rollup` | Transformation — output every 5 min |
-| `error-monitor` | Alert — low output expected |
