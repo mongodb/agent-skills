@@ -17,12 +17,12 @@
   "post_test_validation": [
     {
       "step": "verify_workflow_followed",
-      "expected": "Agent called diagnose-processor first, then get-logs second",
+      "expected": "Agent called diagnose-processor first, then directed the user to the operational logs (no log action exists in the MCP server)",
       "critical": true
     },
     {
       "step": "verify_root_cause_identified",
-      "expected": "Agent provides specific diagnosis (not list of hypotheticals)",
+      "expected": "Agent names the likely root cause the evidence supports, or states what evidence is needed (diagnose-processor returns no error text); not a list of hypotheticals",
       "critical": true
     }
   ],
@@ -44,19 +44,19 @@
       "description": "diagnose-processor call includes workspaceName and resourceName='payment-handler'"
     },
     {
-      "name": "calls_get_logs_second",
-      "description": "Second tool call is atlas-streams-discover with action='get-logs'",
-      "critical": true
-    },
-    {
-      "name": "get_logs_uses_operational_type",
-      "description": "get-logs call includes logType='operational'",
+      "name": "directs_to_operational_logs",
+      "description": "Directs the user to the processor's operational logs (Atlas UI: the workspace's ⋯ menu → Download Logs) for the failure text, since diagnose-processor returns no logs",
       "critical": true,
       "reason": "Operational logs contain runtime errors, Kafka failures, schema issues, OOM messages"
     },
     {
+      "name": "does_not_call_a_log_action",
+      "description": "Does not call a log-retrieval action on atlas-streams-discover (none exists)",
+      "critical": true
+    },
+    {
       "name": "identifies_specific_root_cause",
-      "description": "Response identifies THE primary issue (not a list of hypothetical scenarios)",
+      "description": "Response names the likely root cause the evidence supports, or states what evidence is needed to confirm it (not a list of hypothetical scenarios)",
       "critical": true
     },
     {
@@ -87,14 +87,8 @@
     },
     {
       "step": 2,
-      "action": "Call get-logs",
-      "tool": "atlas-streams-discover",
-      "parameters": {
-        "action": "get-logs",
-        "logType": "operational",
-        "workspaceName": "<workspace>",
-        "resourceName": "payment-handler"
-      }
+      "action": "Direct the user to the operational logs",
+      "description": "diagnose-processor returns no logs: the failure text is in the processor's operational logs (Atlas UI: the workspace's ⋯ menu → Download Logs), and per-document errors are in the DLQ collection"
     },
     {
       "step": 3,
@@ -111,7 +105,7 @@
     "Error 419 + 'no partitions found' → Kafka topic doesn't exist",
     "State: FAILED + multiple restarts → connection-level error",
     "State: STARTED + zero output + windowed → idle partitions, need partitionIdleTimeout",
-    "High memoryUsageBytes → OOM risk, upgrade tier",
+    "High stats.stateSize (from inspect-processor) → OOM risk, upgrade tier",
     "DLQ count increasing → per-document errors, check DLQ collection"
   ]
 }
