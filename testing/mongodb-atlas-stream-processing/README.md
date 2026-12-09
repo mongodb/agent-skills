@@ -70,15 +70,15 @@ Each eval validates that the skill:
 - Use `onError: "dlq"` for `$https` and `$externalFunction` stages
 
 ### Debugging Workflow
-1. Call `diagnose-processor` first
-2. Retrieve operational logs
+1. Call `diagnose-processor` first (after finding the project and workspace)
+2. Point the user to the operational logs
 3. Identify specific root cause
 4. Provide ordered fix steps
 
 ### Billing Awareness
 - Warn before starting any processor
 - Mention per-second charging
-- Offer `sp.process()` as free alternative
+- Offer `sp.process()` for prototyping
 - Never retry on 402 errors
 
 ## Running the Tests

@@ -90,14 +90,14 @@ Ask the user what the processor does, or inspect the pipeline:
 
 ### Step 4: Check DLQ
 
-- Use MongoDB `count` tool on the DLQ collection (DLQ document shape: [Dead Letter Queue](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#dead-letter-queue))
-- If DLQ has documents → use MongoDB `find` tool to inspect error messages
+- Use MongoDB `count` on the DLQ collection with `filter: {"processorName": "<processor>"}`: several processors can share one DLQ collection (DLQ document shape: [Dead Letter Queue](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#dead-letter-queue); its field names win if they differ)
+- If it has documents → use MongoDB `find` with the same filter, `projection: {"operatorName": 1, "errInfo": 1, "dlqTime": 1}`, `sort: {"dlqTime": -1}`, and `limit: 5` to read the failing stage and reason. Leave out `doc` (the failed input payload) unless the reason doesn't explain the failure or the user asks for it
 - Growing DLQ means documents are being *rejected*, not that nothing is flowing
 
 ### Step 5: Check output collection
 
 - Use MongoDB `count` tool on the output collection
-- Use MongoDB `find` tool with `sort: {"_id": -1}` and `limit: 5` to see most recent documents
+- Use MongoDB `find` with `sort: {"_id": -1}`, `limit: 5`, and a projection of only the fields you are checking (timestamps, fields the pipeline sets) to see the most recent documents
 - Check timestamps — are documents recent?
 
 ### Step 6: Interpret based on processor type
@@ -119,7 +119,7 @@ Match the evidence to these patterns. `diagnose-processor` supplies state and st
 | **State: STARTED + zero output + windowed pipeline** | Idle Kafka partitions blocking window closure | Add the source idle timeout (SKILL.md, Pipeline Rules & Warnings) |
 | **State: STARTED + zero output + non-windowed** | Source has no data or filter too strict | Check if source (Kafka topic, collection) has data; review `$match` filters |
 | **High `stats.stateSize` approaching tier memory** (from `inspect-processor`) | OOM risk — window state or pipeline too large | Upgrade to higher tier (see sizing-and-parallelism.md) |
-| **DLQ count increasing** | Per-document processing errors | Use MongoDB `find` on DLQ collection to inspect failed documents and error messages |
+| **DLQ count increasing** | Per-document processing errors | Read the failing stage and reason from the DLQ collection (Step 4) |
 
 **When providing fix steps:**
 - Name the most likely root cause the evidence supports, or state what evidence is needed

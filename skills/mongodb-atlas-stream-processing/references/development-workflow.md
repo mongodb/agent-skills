@@ -172,7 +172,7 @@ Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered out
    - OOM — tier too small for pipeline complexity
 
 ### Processing Errors (Running but DLQ filling up)
-1. Use MongoDB `find` tool on DLQ collection — inspect error messages
+1. Read the failing stage and reason from the DLQ collection ([output-diagnostics.md](output-diagnostics.md), Step 4)
 2. Common causes:
    - Schema mismatches in source data
    - `$https` enrichment failures (API down, auth expired)
@@ -189,14 +189,14 @@ Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered out
 | Symptom | Likely cause | Action |
 |---------|-------------|--------|
 | Processor FAILED on start | Pipeline rule broken, missing connection | `diagnose-processor` → fix pipeline from state/stats; error text: [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#stream-processing-logs) |
-| DLQ filling up | Schema mismatch, `$https` failures, type errors | `find` on DLQ → fix pipeline or connection |
+| DLQ filling up | Schema mismatch, `$https` failures, type errors | Read DLQ reasons ([output-diagnostics.md](output-diagnostics.md), Step 4) → fix pipeline or connection |
 | Zero output (transformation) | Connection issue, wrong topic, filter too strict | Check source health → verify connections → check `$match` |
 | Zero output (alert) | Probably normal — no anomalies detected | Verify with known test event |
 | Windows not closing, OOM | See [output-diagnostics.md](output-diagnostics.md) | |
 | Slow throughput | Low parallelism on I/O stages | See [sizing-and-parallelism.md](sizing-and-parallelism.md) |
 | 404 on workspace | Doesn't exist or misspelled | `discover` → `list-workspaces` |
 | 409 on create | Name already exists | Inspect existing resource or pick new name |
-| 402 error on start | No billing configured | Do NOT retry. Add payment method in Atlas → Billing. Use `sp.process()` in mongosh as free alternative |
+| 402 Payment Required | No payment method on the organization | SKILL.md, Tiers & Billing |
 | "processor must be stopped" | Tried to modify running processor | `manage` → `stop-processor` first |
 | "must choose at least one role" | Cluster connection whose `dbRoleToExecute` has no `role` | Pass a scoped CUSTOM role (SKILL.md, MCP Tool Behaviors) |
 | "No cluster named X" | Cluster doesn't exist in project | `atlas-list-clusters` to verify |

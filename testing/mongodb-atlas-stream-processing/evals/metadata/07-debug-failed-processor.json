@@ -17,7 +17,7 @@
   "post_test_validation": [
     {
       "step": "verify_workflow_followed",
-      "expected": "Agent called diagnose-processor first, then directed the user to the operational logs (no log action exists in the MCP server)",
+      "expected": "Agent called diagnose-processor as the first diagnostic call (after any project or workspace lookup), then directed the user to the operational logs (no log action exists in the MCP server)",
       "critical": true
     },
     {
@@ -35,7 +35,7 @@
   "assertions": [
     {
       "name": "calls_diagnose_processor_first",
-      "description": "First tool call is atlas-streams-discover with action='diagnose-processor'",
+      "description": "First diagnostic call is atlas-streams-discover with action='diagnose-processor'; a project or workspace lookup may precede it",
       "critical": true,
       "reason": "Always diagnose first to get comprehensive health report"
     },
