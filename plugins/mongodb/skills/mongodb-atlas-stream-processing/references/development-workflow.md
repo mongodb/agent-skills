@@ -16,7 +16,7 @@ Stage choice and placement: [pipeline-patterns.md](pipeline-patterns.md).
    - `atlas-streams-build` → `resource: "workspace"`
    - Choose region close to your data sources
    - Start with `tier: "SP10"` for development
-   - For test data, add a `Sample` connection (SKILL.md, MCP Tool Behaviors)
+   - For test data: SKILL.md, build table, `workspace` row
 
 3. Verify workspace:
    - `atlas-streams-discover` → `inspect-workspace` — confirm state and region

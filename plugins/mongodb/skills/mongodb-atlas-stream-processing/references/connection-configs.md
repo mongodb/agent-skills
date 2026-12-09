@@ -62,18 +62,13 @@ If the user names a region that isn't listed, say this list doesn't include it a
 
 **Elicitation:** see **Elicitation** under MCP Tool Behaviors in SKILL.md.
 
-**Auto-normalization:**
-- `bootstrapServers` passed as array → auto-converted to comma-separated string
-- `schemaRegistryUrls` passed as string → split on commas into an array
-- Networking → moved between `networking` and `publicPrivateNetworking` by connection type (Lambda, GCP Pub/Sub, and Azure Blob Storage use `publicPrivateNetworking`); setting `connectionId` infers `access.type: "PRIVATE_LINK"`; setting both fields to conflicting values throws
-
 **Cluster `dbRoleToExecute`:** always pass it explicitly. The default and the scoped CUSTOM-role fix are in SKILL.md "MCP Tool Behaviors".
 
 **Immutability errors:** `STREAM_NETWORKING_CANNOT_BE_MODIFIED`, `STREAM_CONNECTION_TYPE_CANNOT_BE_MODIFIED`. What to do: SKILL.md, `update-connection` row.
 
-**Kafka enums are closed:** `authentication.mechanism` accepts `PLAIN`, `SCRAM-256`, `SCRAM-512`, `OAUTHBEARER`, or `AWS_MSK_IAM`; `security.protocol` accepts `SASL_SSL`, `SASL_PLAINTEXT`, or `SSL`. mTLS (`mechanism: "NONE"`) and `plaintext` are rejected by the tool and need the Admin API or Atlas UI. For Amazon MSK IAM auth, use `mechanism: "AWS_MSK_IAM"` with `authentication: { aws: { roleArn: "<arn>" } }` — no username/password.
+**Kafka mechanisms and protocols:** use only values the tool's `authentication.mechanism` and `security.protocol` enums list (`PLAIN`, `SCRAM-256`, `SCRAM-512`, `OAUTHBEARER`, `AWS_MSK_IAM`; `SASL_SSL`, `SASL_PLAINTEXT`, `SSL`). One the tool doesn't list, such as mTLS, needs the Admin API or Atlas UI. For Amazon MSK IAM auth, use `mechanism: "AWS_MSK_IAM"` with `authentication: { aws: { roleArn: "<arn>" } }` — no username/password.
 
-**Private networking by type:** Kafka supports PrivateLink and VPC Peering; Lambda, GCP Pub/Sub, and Azure Blob Storage use `publicPrivateNetworking` (above). GCP Pub/Sub is sink-only — `$emit` supplies `topic`, `projectId`, and `region` on the stage.
+**Private networking by type:** Kafka supports PrivateLink and VPC Peering; Lambda, GCP Pub/Sub, and Azure Blob Storage use `publicPrivateNetworking`. GCP Pub/Sub is sink-only — `$emit` supplies `topic`, `projectId`, and `region` on the stage.
 
 ## connectionConfig by type
 
