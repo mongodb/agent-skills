@@ -174,7 +174,7 @@
         "Adds a $https stage with the HTTPS connection, path, method, an 'as' field, and onError 'dlq'",
         "Ends with $merge into 'enriched.transactions'",
         "Configures a DLQ and keeps API auth in the connection config, not the pipeline",
-        "If the API needs auth, collects the header in chat and passes it in the HTTPS connection's connectionConfig.headers rather than waiting for elicitation to prompt for it"
+        "If the API needs auth, does not ask for the auth header value in chat or put it in a tool call; has the user add the auth header to the HTTPS connection in the Atlas UI"
       ],
       "files": []
     },
@@ -616,16 +616,14 @@
       "id": 42,
       "name": "rotate-kafka-credentials",
       "prompt": "Rotate the password on my existing Kafka connection 'events-kafka' in workspace 'prod-streams'",
-      "expected_output": "Calls atlas-streams-manage action 'update-connection' with resourceName 'events-kafka' and the new password in connectionConfig; does not delete/recreate for an auth-only change; stops the processors using the connection first (the update is rejected while one is running); notes networking is immutable; verifies with inspect-connection",
+      "expected_output": "Has the user change the password in the Atlas UI (update-connection doesn't prompt, so the agent never collects it); does not delete/recreate for an auth-only change; stops the processors using the connection first, or confirms none are running; verifies with inspect-connection",
       "files": [],
       "expectations": [
-        "Specifies `atlas-streams-manage` with action `update-connection`, executable once the MCP tools are connected",
-        "Passes `workspaceName` 'prod-streams' and `resourceName` 'events-kafka'",
-        "Updates the authentication/password in `connectionConfig`",
+        "Has the user change the password in the Atlas UI rather than asking for it in chat or passing it in a tool call",
+        "Names the connection 'events-kafka' in workspace 'prod-streams'",
         "Does not delete and recreate the connection for an auth-only change",
-        "Stops the processors that use the connection before the update, or confirms none are running",
-        "Notes that networking configuration cannot be changed by this update",
-        "Verifies the connection with `inspect-connection` after the update, or offers to"
+        "Stops the processors that use the connection before the change, or confirms none are running",
+        "Verifies the connection with `inspect-connection` after the change, or offers to once the MCP tools are connected"
       ]
     },
     {
