@@ -96,12 +96,12 @@ Tool-specific notes:
 ### SchemaRegistry
 Use a Schema Registry when Kafka messages are Avro: the registry holds the schemas a Kafka `$source` decodes with and a Kafka `$emit` encodes with. `connectionType` MUST be `"SchemaRegistry"` (not `"Kafka"` or `"Https"`). Its settings (provider, registry URLs, authentication type) are on [Add a Connection](https://www.mongodb.com/docs/atlas/atlas-stream-processing/add-sp-connection.md). Elicitation collects secrets — don't ask the user for them directly. A SchemaRegistry connection is never referenced from a stage's `connectionName` — it attaches only through the stage-level `schemaRegistry` key on a Kafka `$source` or `$emit` stage (`$emit: {connectionName, topic, schemaRegistry: {connectionName, valueSchema: {...}}}`); there is no mid-pipeline schema-registry stage.
 ### DataCatalog
-Iceberg catalog connection for `$iceberg` sinks. `catalogProvider` is required and cannot be changed after creation; `catalogUrl` is the HTTPS base URL only. Unity authenticates with a Databricks service principal; Horizon uses key-pair auth with an unencrypted PKCS#8 PEM. Changing `catalogUrl` through `update-connection` requires re-sending the secret. It holds catalog credentials only: an `$iceberg` sink still needs a separate S3 or Azure Blob storage connection. How `$iceberg` references both: the [`$iceberg`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-iceberg.md) page.
+Iceberg catalog connection for `$iceberg` sinks. `catalogProvider` (`DATABRICKS_UNITY` or `SNOWFLAKE_HORIZON`; the tool's schema lists the current values) is required and cannot be changed after creation; `catalogUrl` is the HTTPS base URL only, with no REST path (Databricks `*.cloud.databricks.com` or `*.azuredatabricks.net`, Snowflake `*.snowflakecomputing.com`). Unity authenticates with a Databricks service principal under `databricks.authentication` (`clientId`; elicitation collects `clientSecret`), and a Unity catalog doesn't support `cdc`, so its `$iceberg` stage sets `mode: "insert"`; Horizon uses key-pair auth with an unencrypted PKCS#8 PEM. Changing `catalogUrl` through `update-connection` requires re-sending the secret. It holds catalog credentials only: an `$iceberg` sink still needs a separate S3 or Azure Blob storage connection. How `$iceberg` references both: the [`$iceberg`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-iceberg.md) page.
 - **Sample:** no connectionConfig required.
 
 ### PrivateLink Reference (All Vendors)
 
-Via the MCP tool (3.4.0), PrivateLink vendors are: AWS `CONFLUENT`/`MSK`/`S3`/`KINESIS`/`LAMBDA`, Azure `EVENTHUB`/`CONFLUENT`/`AZURE_BLOB_STORAGE`, GCP `CONFLUENT`/`PUBSUB`, and `GENERIC`. Omitting `vendor` defaults to `GENERIC`; the value is normalized to uppercase, and `PUBSUB` also requires `region`. Create a project-level PrivateLink first, then reference it in the connection's `networking.access` config.
+Via the MCP tool, PrivateLink vendors are: AWS `CONFLUENT`/`MSK`/`S3`/`KINESIS`/`LAMBDA`, Azure `EVENTHUB`/`CONFLUENT`/`AZURE_BLOB_STORAGE`, GCP `CONFLUENT`/`PUBSUB`, and `GENERIC` (the tool's `vendor` field lists the current set). Omitting `vendor` defaults to `GENERIC`; the value is normalized to uppercase, and `PUBSUB` also requires `region`. Create a project-level PrivateLink first, then reference it in the connection's `networking.access` config.
 
 **Step 1: Create project-level PrivateLink** via `atlas-streams-build` resource='privatelink'. The field is `provider`; there is no `privateLinkProvider`. The vendor settings go inside the `privateLinkConfig` wrapper (a flat payload fails validation) — complete call shape:
 
@@ -148,6 +148,6 @@ AWS rejects vendor `GENERIC`; name a specific AWS vendor (CONFLUENT, MSK, S3, KI
 }
 ```
 
-A connection created on a PrivateLink starts PENDING. Wait until `inspect-connection` reports READY before a processor references it.
+Networking is set when the connection is created and can't be updated later (SKILL.md, `update-connection` row). A connection created on a PrivateLink starts PENDING. Wait until `inspect-connection` reports READY before a processor references it.
 
 To list PrivateLinks: `get-networking` (SKILL.md, discover table).

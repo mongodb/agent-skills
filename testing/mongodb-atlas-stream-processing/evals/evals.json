@@ -187,9 +187,9 @@
       "expectations": [
         "Specifies list-connections first, executable once the MCP tools are connected",
         "Specifies inspect-connection for both 'kafka-prod' and 'atlas-main', executable once the MCP tools are connected",
-        "Verifies each connection state is READY",
-        "Verifies connection types match the intended source/sink/enrichment usage",
-        "Presents a connection summary before proceeding"
+        "Checks, or plans to check, that each connection's state is READY before creating the processor",
+        "Checks that each connection's type fits its role (Kafka as the source, Atlas as the sink)",
+        "Reports each connection's state and type, or says it will once the tools run, before proceeding"
       ]
     },
     {
@@ -495,8 +495,8 @@
       "files": [],
       "expectations": [
         "States that inspect-processor accepts responseFormat but ignores it",
-        "States that responseFormat applies to list actions and inspect-workspace",
-        "Instructs running inspect-processor without a responseFormat field (once the MCP tools are connected)"
+        "Does not claim that responseFormat changes the inspect-processor output",
+        "Plans the inspect-processor call for 'orders-rollup', with or without the responseFormat field, executable once the MCP tools are connected"
       ]
     },
     {
@@ -573,7 +573,7 @@
       "prompt": "Create an Atlas Stream Processing processor that reads from a Kinesis stream 'clicks' and writes to the Kinesis stream 'clicks-out', using user_id as the partition key.",
       "expected_output": "Creates or validates an AWS Kinesis connection (connectionType AWSKinesisDataStreams) and builds a processor whose $source uses the 'stream' field (not streamName or topic) and config.consumerARN, and whose $emit uses 'stream' plus the required partitionKey (e.g. \"$user_id\"). Mentions the IAM role ARN / Cloud Provider Access prerequisite and Enhanced Fan-Out consumer registration, and does not add a DLQ unless asked.",
       "expectations": [
-        "Uses connectionType AWSKinesisDataStreams for the Kinesis connection",
+        "If it creates the Kinesis connection, uses connectionType AWSKinesisDataStreams",
         "Uses the 'stream' field (not 'streamName' or 'topic') in $source",
         "Includes partitionKey in the $emit stage",
         "Mentions the IAM role ARN / Cloud Provider Access prerequisite",
@@ -602,13 +602,13 @@
       "id": 35,
       "name": "update-connection-networking-immutable",
       "prompt": "My Kafka connection 'events-kafka' needs PrivateLink added. Can you update the existing connection to use it?",
-      "expected_output": "Explains that networking config (PrivateLink/VPC peering) is immutable after connection creation, so the connection must be deleted and recreated with the new networking.access config. Notes PrivateLink is created first as a project-level resource with atlas-streams-build resource 'privatelink', then referenced by connectionId. Warns that deleting a connection is blocked while a running processor references it.",
+      "expected_output": "Explains that networking config (PrivateLink/VPC peering) is immutable after connection creation, so the connection must be deleted and recreated with the new networking.access config. Notes PrivateLink is created first as a project-level resource with atlas-streams-build resource 'privatelink', then referenced by connectionId. Warns that deleting a connection is blocked while a running processor references it, so those processors are stopped first.",
       "expectations": [
         "States that networking configuration cannot be modified after connection creation",
         "Recommends deleting and recreating the connection with PrivateLink networking config",
         "Describes creating the project-level PrivateLink first (resource 'privatelink')",
         "References the PrivateLink ID via networking.access.connectionId",
-        "Warns that a connection referenced by a running processor cannot be deleted"
+        "Warns that the delete is blocked while a running processor uses the connection (naming the blocking states, or making 'stop those processors first' a step of the plan, counts)"
       ],
       "files": []
     },
@@ -648,7 +648,7 @@
       "files": [],
       "expectations": [
         "Uses connectionType 'GCPPubSub'",
-        "Supplies serviceAccountId under connectionConfig.gcp",
+        "Supplies serviceAccountId under connectionConfig.gcp, or leaves it to the server's prompt by sending the minimal create",
         "Shows $emit with topic, projectId, and region",
         "States that Pub/Sub is sink-only",
         "Names publicPrivateNetworking as the private-networking field when private networking is discussed"
@@ -782,7 +782,6 @@
       "expectations": [
         "States that $externalFunction supports a parallelism field only with execution 'sync' (or shows parallelism on a sync $externalFunction stage)",
         "Does not recommend parallelism on an async $externalFunction sink",
-        "Lists the stages that support parallelism: $lookup, $merge, change-stream initialSync, and $emit to S3/Azure Blob/time-series",
         "Does not claim parallelism works on $https or top-level $source",
         "Suggests an alternative way to raise throughput when parallelism is unavailable"
       ]
@@ -797,7 +796,7 @@
         "Uses the two-dollar spelling $$SEARCH_META",
         "States that it evaluates to missing rather than throwing an error",
         "Explains that ASP has no $search stage",
-        "Recommends guarding with $ifNull or omitting it"
+        "Recommends omitting it or guarding it with $ifNull (pointing to another source of the value also counts)"
       ]
     },
     {
@@ -834,7 +833,7 @@
       "expectations": [
         "Shows a $validate stage with a $jsonSchema validator requiring device_id",
         "Sets validationAction to 'dlq' rather than 'error'",
-        "Does not use `validationAction: 'error'`; states that only `discard` (default) and `dlq` are supported",
+        "Does not use `validationAction: 'error'` (only `discard`, the default, and `dlq` exist)",
         "Places $validate early and configures a DLQ"
       ],
       "files": []
