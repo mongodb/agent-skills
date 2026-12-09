@@ -95,37 +95,13 @@ This validation workflow prevents:
 
 #### Incremental Pipeline Development
 
-Follow incremental pipeline development — test at each step:
+Add one stage type at a time and test at each step. Each step writes to its own scratch collection (`test.step1`, `test.step2`, …), never the production target.
 
-**Step 1: Basic connectivity**
-```json
-[
-  {"$source": {"connectionName": "my-source"}},
-  {"$merge": {"into": {"connectionName": "my-sink", "db": "test", "coll": "step1"}}}
-]
-```
-Create with `autoStart: false` and start only after the user confirms (SKILL.md, Safety Rules). Verify documents flow, then stop the processor.
+**Step 1: Basic connectivity.** `$source`, then `$merge` into `test.step1`. Create with `autoStart: false` and start only after the user confirms (SKILL.md, Safety Rules). Verify documents flow, then stop the processor.
 
-**Step 2: Add filtering**
-```json
-[
-  {"$source": {"connectionName": "my-source"}},
-  {"$match": {"status": "active"}},
-  {"$merge": {"into": {"connectionName": "my-sink", "db": "test", "coll": "step2"}}}
-]
-```
-Modify pipeline (`stop` → `modify-processor` → `start`). Verify filtered output.
+**Step 2: Add filtering.** Add `$match` and point `$merge` at `test.step2` (`stop` → `modify-processor` → `start`). Verify the filtered output.
 
-**Step 3: Add transformations**
-```json
-[
-  {"$source": {"connectionName": "my-source"}},
-  {"$match": {"status": "active"}},
-  {"$addFields": {"processed_at": {"$currentDate": {}}}},
-  {"$project": {"userId": 1, "amount": 1, "processed_at": 1}},
-  {"$merge": {"into": {"connectionName": "my-sink", "db": "test", "coll": "step3"}}}
-]
-```
+**Step 3: Add transformations.** Add `$addFields` and `$project` (for a processing timestamp: SKILL.md, Engine facts), and write to `test.step3`.
 
 **Step 4: Add windowing or enrichment** (if needed)
 

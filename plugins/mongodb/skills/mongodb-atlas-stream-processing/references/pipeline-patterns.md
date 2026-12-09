@@ -26,6 +26,8 @@ Choose the source by where the data lives: a change stream on an Atlas collectio
 
 Each sink's fields and examples are on its page: [`$merge`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-merge.md), [`$emit`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-emit.md), [`$iceberg`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-iceberg.md), [`$https`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-https.md), [`$externalFunction`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-externalfunction.md).
 
+Unlike the database `$merge`, the ASP stage names the sink connection: `into` takes `connectionName`, `db`, and `coll` (the `$merge` page is the authority).
+
 ### `$iceberg` with Azure Blob and a catalog
 
 The [`$iceberg`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-iceberg.md) page covers the stage's fields; these setup steps are not on it:

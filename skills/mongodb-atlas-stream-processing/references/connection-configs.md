@@ -81,8 +81,9 @@ The [Add a Connection](https://www.mongodb.com/docs/atlas/atlas-stream-processin
 
 **Kafka (MCP shape):**
 ```json
-{"connectionType": "Kafka", "connectionConfig": {"bootstrapServers": "broker1:9092,broker2:9092", "authentication": {"mechanism": "SCRAM-256", "username": "<user>", "password": "<pass>"}, "security": {"protocol": "SASL_SSL"}}}
+{"connectionType": "Kafka", "connectionConfig": {"bootstrapServers": "broker1:9092,broker2:9092", "authentication": {"mechanism": "SCRAM-256"}, "security": {"protocol": "SASL_SSL"}}}
 ```
+The call leaves out `username` and `password` (SKILL.md, Elicitation).
 
 **Cluster (MCP shape):**
 ```json
@@ -91,7 +92,7 @@ The [Add a Connection](https://www.mongodb.com/docs/atlas/atlas-stream-processin
 
 Tool-specific notes:
 
-- **Kafka:** for Confluent Cloud, use `mechanism: "PLAIN"` with your API key as `username` and API secret as `password`.
+- **Kafka:** for Confluent Cloud, use `mechanism: "PLAIN"`; the user enters the API key as `username` and the API secret as `password` (SKILL.md, Elicitation).
 - **Cluster (Atlas):** `clusterName` is required and must be a cluster in the same project (verify with `atlas-list-clusters`). `dbRoleToExecute`: see SKILL.md "MCP Tool Behaviors". Optional `clusterGroupId` for cross-project (requires org-level enablement).
 ### SchemaRegistry
 Use a Schema Registry when Kafka messages are Avro: the registry holds the schemas a Kafka `$source` decodes with and a Kafka `$emit` encodes with. `connectionType` MUST be `"SchemaRegistry"` (not `"Kafka"` or `"Https"`). Its settings (provider, registry URLs, authentication type) are on [Add a Connection](https://www.mongodb.com/docs/atlas/atlas-stream-processing/add-sp-connection.md). Its secrets follow SKILL.md's Elicitation rule. A SchemaRegistry connection is never referenced from a stage's `connectionName` — it attaches only through the stage-level `schemaRegistry` key on a Kafka `$source` or `$emit` stage (`$emit: {connectionName, topic, schemaRegistry: {connectionName, valueSchema: {...}}}`); there is no mid-pipeline schema-registry stage.
