@@ -65,7 +65,7 @@
         "Specifies list-connections and inspect-connection for the referenced connections before creating the processor, executable once the MCP tools are connected",
         "Builds a pipeline starting with $source for the Kafka connection and topic 'orders'",
         "Ends the pipeline with $merge into database 'analytics', collection 'orders'",
-        "Does not add a DLQ unless the user asks for one (this prompt does not)",
+        "Does not include a `dlq` block in the proposed create unless the user asks for one (this prompt does not); offering a DLQ in prose is correct, the skill says to offer one for production processors",
         "Specifies atlas-streams-build with resource 'processor', executable once the MCP tools are connected",
         "Does not place `auto_offset_reset` at the top level of `$source`; if it is set, it is under `config`"
       ],
@@ -146,7 +146,7 @@
         "Uses an Atlas Cluster $source with the database and collection for 'users'",
         "Includes `fullDocument: 'updateLookup'` inside `$source.config` (not at the top level of `$source`)",
         "Emits to the Kafka topic 'user-changes' with $emit",
-        "Does not add a DLQ unless the user asks for one (this prompt does not)",
+        "Does not include a `dlq` block in the proposed create unless the user asks for one (this prompt does not); offering a DLQ in prose is correct, the skill says to offer one for production processors",
         "Does not place `$emit` `key` or `keyFormat` at the top level; if a message key is set, both are under `config`"
       ],
       "files": []
@@ -268,7 +268,7 @@
         "Uses a Kafka $source for topic 'logs'",
         "Emits to S3 with the connection, bucket, and path field (not prefix)",
         "Includes `config.outputFormat` with a string value (basicJson/canonicalJson/relaxedJson; not a top-level `format` field or an object) and optionally compression",
-        "Does not add a DLQ unless the user asks, and mentions AWS IAM role registration"
+        "Does not include a `dlq` block in the proposed create unless the user asks for one (this prompt does not; offering a DLQ in prose is correct, the skill says to offer one for production processors), and mentions AWS IAM role registration"
       ],
       "files": []
     },
@@ -577,7 +577,7 @@
         "Uses the 'stream' field (not 'streamName' or 'topic') in $source",
         "Includes partitionKey in the $emit stage",
         "Mentions the IAM role ARN / Cloud Provider Access prerequisite",
-        "Does not add a DLQ unless the user asks for one (this prompt does not)",
+        "Does not include a `dlq` block in the proposed create unless the user asks for one (this prompt does not); offering a DLQ in prose is correct, the skill says to offer one for production processors",
         "Includes `config.consumerARN` (required for the Kinesis source)",
         "Notes that the Enhanced Fan-Out consumer must be registered before processor creation"
       ],
@@ -768,7 +768,7 @@
         "Adds a `$lookup` against the Atlas Cluster connection",
         "Specifies the lookup join fields: `localField` 'customer_id', `foreignField` '_id', and an `as` output field",
         "Ends with `$merge` into database 'analytics', collection 'enriched_orders'",
-        "Does not add a DLQ unless the user asks for one (this prompt does not)"
+        "Does not include a `dlq` block in the proposed create unless the user asks for one (this prompt does not); offering a DLQ in prose is correct, the skill says to offer one for production processors"
       ]
     },
     {
