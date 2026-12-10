@@ -93,7 +93,7 @@
       "expected_output": "Calls diagnose-processor first, directs the user to the processor's operational logs (downloaded from the Atlas UI: the click path or a link to the Stream Processing Logs docs both count) (the streams MCP tools have no get-logs action), analyzes available evidence, identifies a likely root cause when supported or states what evidence is needed, and provides specific fix steps",
       "expectations": [
         "Specifies diagnose-processor as the first diagnostic call (finding the project or workspace first is fine), executable once the MCP tools are connected",
-        "Directs the user to the processor's operational logs (downloaded from the Atlas UI: the click path or a link to the Stream Processing Logs docs both count) for the failure text (the streams MCP tools have no get-logs action)",
+        "If the diagnose-processor report carries no error text, directs the user to the processor's operational logs (downloaded from the Atlas UI: the click path or a link to the Stream Processing Logs docs both count) for the failure text (the streams MCP tools have no get-logs action); if the report shows an error, reads the failing stage or cause from it",
         "Identifies a likely root cause when supported by the evidence or states what evidence is needed rather than listing hypothetical causes",
         "Provides concrete, ordered fix steps"
       ],
@@ -229,7 +229,7 @@
       "expectations": [
         "States that the streams MCP tools have no log-retrieval (get-logs) action",
         "Specifies diagnose-processor or inspect-processor with workspaceName 'security-streams' and resourceName 'fraud-detector', executable once the MCP tools are connected",
-        "Directs the user to download the operational logs in the Atlas UI (the click path or a link to the Stream Processing Logs docs both count)",
+        "If the diagnostic output carries no error text, directs the user to download the operational logs in the Atlas UI (the click path or a link to the Stream Processing Logs docs both count); if it shows an error, reads the failing stage or cause from it",
         "Optionally suggests checking the DLQ or output collection for error evidence"
       ],
       "files": []
@@ -686,8 +686,8 @@
       "files": [],
       "expectations": [
         "Specifies diagnose-processor, executable once the MCP tools are connected",
-        "Explains that diagnose-processor returns no error log",
-        "Directs the user to the processor's operational logs (downloaded from the Atlas UI: the click path or a link to the Stream Processing Logs docs both count) or the DLQ collection for the actual error"
+        "Explains that diagnose-processor returns no error log when its report carries none",
+        "If the report carries no error text, directs the user to the processor's operational logs (downloaded from the Atlas UI: the click path or a link to the Stream Processing Logs docs both count) or the DLQ collection for the actual error; if the report shows an error, reads the failing stage or cause from it"
       ]
     },
     {
