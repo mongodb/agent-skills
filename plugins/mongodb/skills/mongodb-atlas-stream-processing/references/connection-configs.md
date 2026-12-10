@@ -108,12 +108,14 @@ Via the MCP tool, PrivateLink vendors are: AWS `CONFLUENT`/`MSK`/`S3`/`KINESIS`/
     "provider": "AWS",
     "vendor": "CONFLUENT",
     "region": "<aws-region>",
-    "serviceEndpointId": "com.amazonaws.<region>.events",
+    "serviceEndpointId": "com.amazonaws.vpce.<region>.vpce-svc-<id>",
     "dnsDomain": "<confluent-dns-domain>",
     "dnsSubDomain": []
   }
 }
 ```
+
+Confluent supplies the `serviceEndpointId` per cluster (its VPC endpoint service name); get it from the user or their Confluent console. The `.s3`, `.kinesis-streams`, and `.lambda` names in the table below are AWS-owned and don't apply to it.
 
 | Provider | Vendor | Required privateLinkConfig fields |
 |----------|--------|----------------------------------|

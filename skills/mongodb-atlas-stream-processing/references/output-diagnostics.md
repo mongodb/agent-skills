@@ -90,7 +90,7 @@ Ask the user what the processor does, or inspect the pipeline:
 
 ### Step 4: Check DLQ
 
-- Use MongoDB `count` on the DLQ collection with `filter: {"processorName": "<processor>"}`: several processors can share one DLQ collection (DLQ document shape: [Dead Letter Queue](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#dead-letter-queue); its field names win if they differ)
+- Use MongoDB `count` on the DLQ collection with `query: {"processorName": "<processor>"}` (`count` takes `query`; `find` takes `filter`): several processors can share one DLQ collection (DLQ document shape: [Dead Letter Queue](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#dead-letter-queue); its field names win if they differ)
 - If it has documents → use MongoDB `find` with the same filter, `projection: {"operatorName": 1, "errInfo": 1, "dlqTime": 1}`, `sort: {"dlqTime": -1}`, and `limit: 5` to read the failing stage and reason. Leave out `doc` (the failed input payload) unless the reason doesn't explain the failure or the user asks for it
 - Growing DLQ means documents are being *rejected*, not that nothing is flowing
 
