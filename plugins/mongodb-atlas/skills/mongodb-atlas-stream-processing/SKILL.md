@@ -115,7 +115,7 @@ Always pass Cluster `dbRoleToExecute` explicitly; a missing role can default to 
 - Every referenced connection, including the DLQ's, exists (`list-connections`).
 - `atlas-streams-build` rejects pipelines containing `$$NOW` or `$$CURRENT` (its error is the authority): use the Engine facts substitutes. `$$CLUSTER_TIME` and `$$USER_ROLES` fail when the processor starts.
 
-**DLQ:** Add one when the user asks for it or a stage needs it, and offer one for production processors: without a DLQ, failing documents are dropped. If any stage's effective `onError` is `"dlq"` (`$https` defaults to it), include the actual `dlq: {connectionName, db, coll}` block in the processor; a DLQ described only in prose drops those documents.
+**DLQ:** Add one when the user asks for it. For a production processor, offer one in prose (without a DLQ, failing documents are dropped) and include the `dlq: {connectionName, db, coll}` block only after the user accepts. A stage whose effective `onError` is `"dlq"` (`$https` defaults to it) needs it regardless; a DLQ described only in prose drops those documents.
 
 On create, autoscaling is passed in processor `options`; on modify, omission preserves it and `{enabled: false}` disables it.
 
