@@ -86,11 +86,11 @@ Ask the user what the processor does, or inspect the pipeline:
 
 ### Step 3: Check operational logs
 
-- When the `diagnose-processor` report has no error text, it is in the [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#stream-processing-logs). They contain runtime errors: Kafka producer/consumer failures, schema serialization issues, OOM events, connection timeouts
+- When the `diagnose-processor` report has no error text, it is in the [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/?utm_source=agent-skills#stream-processing-logs). They contain runtime errors: Kafka producer/consumer failures, schema serialization issues, OOM events, connection timeouts
 
 ### Step 4: Check DLQ
 
-- Use MongoDB `count` on the DLQ collection with `query: {"processorName": "<processor>"}` (`count` takes `query`; `find` takes `filter`): several processors can share one DLQ collection (DLQ document shape: [Dead Letter Queue](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#dead-letter-queue); its field names win if they differ)
+- Use MongoDB `count` on the DLQ collection with `query: {"processorName": "<processor>"}` (`count` takes `query`; `find` takes `filter`): several processors can share one DLQ collection (DLQ document shape: [Dead Letter Queue](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/?utm_source=agent-skills#dead-letter-queue); its field names win if they differ)
 - If it has documents → use MongoDB `find` with the same filter, `projection: {"operatorName": 1, "errInfo": 1, "dlqTime": 1}`, `sort: {"dlqTime": -1}`, and `limit: 5` to read the failing stage and reason. Leave out `doc` (the failed input payload) unless the reason doesn't explain the failure or the user asks for it
 - Growing DLQ means documents are being *rejected*, not that nothing is flowing
 
@@ -123,7 +123,7 @@ Match the evidence to these patterns. `diagnose-processor` supplies state and st
 
 **When providing fix steps:**
 - Name the most likely root cause the evidence supports, or state what evidence is needed
-- Provide concrete, ordered steps (e.g., "stop → modify pipeline to add partitionIdleTimeout → restart with resumeFromCheckpoint: false"). With resumeFromCheckpoint false, window state is dropped and a Kafka source resumes from its consumer group's committed offsets; `auto_offset_reset` applies only when the group has none ([`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md)).
+- Provide concrete, ordered steps (e.g., "stop → modify pipeline to add partitionIdleTimeout → restart with resumeFromCheckpoint: false"). With resumeFromCheckpoint false, window state is dropped and a Kafka source resumes from its consumer group's committed offsets; `auto_offset_reset` applies only when the group has none ([`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md?utm_source=agent-skills)).
 - When `diagnose-processor` is blocked, denied, or inconclusive, walk the symptom → cause → fix table and deliver, for each likely cause, the fix and the evidence (diagnose output field or log line) that would confirm it
 
 ## Contextual Factors

@@ -164,7 +164,7 @@ Add one stage type at a time and test at each step. Each step writes to its own 
 
 | Symptom | Likely cause | Action |
 |---------|-------------|--------|
-| Processor FAILED on start | Pipeline rule broken, missing connection | `diagnose-processor` → fix pipeline from state/stats; error text: [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/#stream-processing-logs) |
+| Processor FAILED on start | Pipeline rule broken, missing connection | `diagnose-processor` → fix pipeline from state/stats; error text: [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/?utm_source=agent-skills#stream-processing-logs) |
 | DLQ filling up | Schema mismatch, `$https` failures, type errors | Read DLQ reasons ([output-diagnostics.md](output-diagnostics.md), Step 4) → fix pipeline or connection |
 | Zero output (transformation) | Connection issue, wrong topic, filter too strict | Check source health → verify connections → check `$match` |
 | Zero output (alert) | Probably normal — no anomalies detected | Verify with known test event |

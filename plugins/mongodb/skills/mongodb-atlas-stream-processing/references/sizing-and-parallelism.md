@@ -1,12 +1,12 @@
 # Sizing & Parallelism Reference
 
-**The docs own the numbers.** Tier specs (vCPU, RAM, bandwidth, maximum parallelism, Kafka partition limit) are in the [Tier Selection Guide](https://www.mongodb.com/docs/atlas/atlas-stream-processing/tier-guide.md), and the state-memory ceiling and what happens past it are in [Limitations](https://www.mongodb.com/docs/atlas/atlas-stream-processing/limitations.md). Fetch the page before quoting a number. This file covers how to choose.
+**The docs own the numbers.** Tier specs (vCPU, RAM, bandwidth, maximum parallelism, Kafka partition limit) are in the [Tier Selection Guide](https://www.mongodb.com/docs/atlas/atlas-stream-processing/tier-guide.md?utm_source=agent-skills), and the state-memory ceiling and what happens past it are in [Limitations](https://www.mongodb.com/docs/atlas/atlas-stream-processing/limitations.md?utm_source=agent-skills). Fetch the page before quoting a number. This file covers how to choose.
 
 > Verify a stage's `parallelism` field against its own docs page before any tier math. If the user asserts `parallelism` on a stage whose page has no such field, correct them — never compute tier math on a field the stage does not have.
 
 ## Parallelism
 
-The [Parallelism section of the Tier Selection Guide](https://www.mongodb.com/docs/atlas/atlas-stream-processing/tier-guide.md#parallelism) lists the stages that accept `parallelism`, gives the cumulative-parallelism formula with a worked example, and maps each tier to its maximum. Each stage's own page says which variants take the field; for `$emit`, only some sinks do.
+The [Parallelism section of the Tier Selection Guide](https://www.mongodb.com/docs/atlas/atlas-stream-processing/tier-guide.md?utm_source=agent-skills#parallelism) lists the stages that accept `parallelism`, gives the cumulative-parallelism formula with a worked example, and maps each tier to its maximum. Each stage's own page says which variants take the field; for `$emit`, only some sinks do.
 
 How to use it:
 - Every stage runs at `parallelism: 1` by default, at no extra cost. Raise it only on the I/O-bound stage that is the bottleneck.
@@ -46,7 +46,7 @@ When parallelism is all default (1), choose tier based on pipeline complexity:
 
 ## Billing
 
-The billing model, hourly prices by tier and region, and the costs billed on top of the tier (data transfer, VPC peering, PrivateLink) are on [Stream Processing Costs](https://www.mongodb.com/docs/atlas/billing/stream-processing-costs.md). Quote prices from that page, never from memory.
+The billing model, hourly prices by tier and region, and the costs billed on top of the tier (data transfer, VPC peering, PrivateLink) are on [Stream Processing Costs](https://www.mongodb.com/docs/atlas/billing/stream-processing-costs.md?utm_source=agent-skills). Quote prices from that page, never from memory.
 
 Stopping, not deleting, is how to pause cost. When a design adds private networking or cross-region or internet egress, say that it adds cost beyond the tier.
 

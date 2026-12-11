@@ -276,7 +276,7 @@
       "id": 21,
       "name": "docs-first-field-validation",
       "prompt": "Create a processor that emits to S3",
-      "expected_output": "Fetches the S3 $emit docs page (e.g. https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-emit.md) or falls back to search-knowledge, then builds the pipeline with path and config.outputFormat",
+      "expected_output": "Fetches the S3 $emit docs page (e.g. https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-emit.md?utm_source=agent-skills) or falls back to search-knowledge, then builds the pipeline with path and config.outputFormat",
       "files": [],
       "expectations": [
         "Cites the S3 $emit docs page (sp-agg-emit) or otherwise grounds the field names in the public docs rather than guessing",
