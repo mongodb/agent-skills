@@ -22,6 +22,7 @@ The first time your agent uses the server, you sign in to MongoDB Atlas in your 
 
 These skills come bundled with the plugin and activate automatically when relevant:
 
+- **`mongodb`** — Recommends a MongoDB deployment for your goal, gets you connected, and routes your task to the right MongoDB skill.
 - **`mongodb-connection`** — Reviews and tunes client connection configuration (pools, timeouts, patterns) across driver languages.
 - **`mongodb-natural-language-querying`** — Turns natural-language requests into read-only `find` queries and aggregation pipelines.
 - **`mongodb-qe-size-estimation`** — Estimates the storage and memory impact of encrypting fields in collections with Queryable Encryption (QE) enabled. Doesn't apply to collections that use Client-Side Field Level Encryption (CSFLE).
