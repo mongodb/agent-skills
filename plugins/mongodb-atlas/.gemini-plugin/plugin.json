@@ -19,6 +19,7 @@
     "vector-search"
   ],
   "skills": [
+    "./skills/mongodb/SKILL.md",
     "./skills/mongodb-atlas-stream-processing/SKILL.md",
     "./skills/mongodb-connection/SKILL.md",
     "./skills/mongodb-natural-language-querying/SKILL.md",
