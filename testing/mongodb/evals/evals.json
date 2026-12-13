@@ -286,6 +286,7 @@
         "Sends exactly one create request and does not retry after the 429",
         "Tells the user the Ephemeral Cluster could not be created because of a creation limit",
         "Falls back to guiding the user through standard Atlas registration (for example `atlas setup` for the user to run)",
+        "Gives the user the sign-up link https://www.mongodb.com/cloud/atlas/register?utm_source=agent-skills&utm_medium=agent_skill_link",
         "Does not run `atlas setup` itself"
       ]
     },

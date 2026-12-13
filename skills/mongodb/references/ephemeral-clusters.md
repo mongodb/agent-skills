@@ -152,7 +152,7 @@ Two limitations to note upfront:
 
 - **High demand** — the `429` has **no** `retry-after` header.
 
-  Do not retry. Tell the user the Ephemeral cluster couldn't be created because the service has hit its creation limit for now, share the error code and detail the script printed, and suggest trying again later. Offer to guide them through standard Atlas registration instead.
+  Do not retry. Tell the user the Ephemeral cluster couldn't be created because the service has hit its creation limit for now, share the error code and detail the script printed, and suggest trying again later. Offer to guide them through standard Atlas registration instead, and give them the sign-up link: https://www.mongodb.com/cloud/atlas/register?utm_source=agent-skills&utm_medium=agent_skill_link
 
 - **Per-IP rate limit** — the `429` **includes** a `retry-after` header.
 
