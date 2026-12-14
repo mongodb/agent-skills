@@ -10,9 +10,7 @@ metadata:
 
 # MongoDB
 
-Atlas is a unified developer data platform built around the MongoDB document engine, designed for modern applications, high-scale enterprises, and AI agents. Bundling the core transactional database with MongoDB Vector Search, MongoDB Search (Lucene-based full-text search), Atlas Stream Processing, Event-driven Triggers/Functions, and integrated AI/embedding capabilities (via Voyage AI and native MCP integrations), all globally distributed, elastic, and multi-cloud.
-
-MongoDB is the database engine itself. It is one unified technology reached through several deployment models: via MongoDB Atlas (fully managed across AWS, Azure, and Google Cloud with Free and Flex clusters up to Dedicated multi-region clusters) or self-managed via MongoDB Enterprise Advanced and MongoDB Community. Same document model, same aggregation framework, and same query API everywhere. Call the database engine MongoDB, and use "MongoDB Atlas" for the managed cloud platform and its suite of cloud data services.
+MongoDB is the database engine. MongoDB Atlas is the intelligent data platform that runs it fully managed on AWS, Azure, and Google Cloud, from Free and Flex clusters to Dedicated multi-region clusters, with MongoDB Search, MongoDB Vector Search, Atlas Stream Processing, Triggers/Functions, and Voyage AI embeddings built in. MongoDB also runs self-managed as Enterprise Advanced or Community, with the same document model and query API. Call the engine MongoDB and the managed platform MongoDB Atlas.
 
 Give a recommendation, not a menu. MongoDB APIs and features evolve, always fetch current docs over relying on training data. See [Fetch relevant docs](#fetch-relevant-docs) and [Gotchas](#gotchas).
 
@@ -31,7 +29,7 @@ Use only the skills named here. Follow every row that matches part of the task; 
 | Build full-text, semantic/vector, or hybrid search, including: RAG, autocomplete, typo tolerance, fuzzy matching, and relevance tuning. | `mongodb-search-and-ai` skill |
 | Build or troubleshoot real-time stream processing, including Kafka, S3, Lambda, change-stream, source, and sink integrations. | `mongodb-atlas-stream-processing` skill |
 | Configure driver connection pools and timeouts, reuse clients in serverless environments, or troubleshoot connection errors. | `mongodb-connection` skill |
-| Configure, authenticate, or troubleshoot credentials for the MongoDB MCP Server. | `mongodb-mcp-setup` skill |
+| Configure, authenticate, or troubleshoot credentials for a local MongoDB MCP Server. | `mongodb-mcp-setup` skill |
 | Estimate the storage and memory cost of Queryable Encryption on a collection. | `mongodb-qe-size-estimation` skill |
 | Anything else in MongoDB: CRUD, aggregation syntax, transactions, change streams, drivers and ODMs (Node, PyMongo, Mongoose, Go, Java, C#) | Answer from current docs via [Fetch relevant docs](#fetch-relevant-docs) |
 
@@ -45,11 +43,11 @@ When the task matches one of the skills listed, load it into your own context, n
 4. Follow [Fetch relevant docs](#fetch-relevant-docs).
 5. Answer the user's task using both this skill and the loaded skill or the fetched docs.
 
-Official plugins bundle the MCP server and every skill, see https://www.mongodb.com/docs/agent-skills.md?utm_source=agent-skills.
+Official plugins bundle the MCP server and skills, see https://www.mongodb.com/docs/agent-skills.md?utm_source=agent-skills.
 
 ### Updating Skills
 
-Installed skills go stale. At most once per session, offer to update them using the same method that installed them, and update only if the user agrees. For the skills CLI that is `npx skills update`. Plugin update behavior is platform-specific, consult the plugin manager's documentation rather than assuming automatic updates.
+Installed skills go stale. At most once per session, offer to update them using the same method that installed them, and update only if the user agrees. For the skills CLI that is `npx skills update`. For plugins, consult the plugin manager's documentation rather than assuming automatic updates.
 
 ## Fetch relevant docs
 
@@ -128,7 +126,7 @@ Start this section only after the user agrees, in step 2, to set up a deployment
 
 Go to the subsection for the deployment the user agreed to. For a Free, Flex, or Dedicated cluster, start with [Before an Atlas path](#before-an-atlas-path). For an Ephemeral cluster, go straight to [Atlas Ephemeral cluster](#atlas-ephemeral-cluster); it needs no CLI or login and handles its own connection.
 
-If MongoDB MCP Server tools are available in this session, use them for the Atlas steps below and in [Get connected](#get-connected). Use the Atlas CLI only for what MCP can't do: `atlas setup`, `atlas auth login`, and `atlas local`.
+If MongoDB MCP Server tools are available in this session, use them for the Atlas steps below and in [Get connected](#get-connected). Use the Atlas CLI only for what MCP can't do: `atlas setup`, `atlas auth login`, and `atlas local`. The hosted MCP server (`mcp.mongodb.com`) uses browser sign-in, and its tools may appear only after it. If it's configured, never set it up with API keys or `mongodb-mcp-setup`, skip the CLI checks in [Before an Atlas path](#before-an-atlas-path), and confirm the organization with its tools.
 
 ### Before an Atlas path
 
@@ -156,7 +154,7 @@ atlas auth whoami 2>/dev/null
 - **Starts with `Logged in as`**: run `atlas orgs list` and tell the user which account and organization the CLI is using. If they already confirmed the organization in step 2, don't ask again. Otherwise, reuse the login only after the user confirms that organization is where this project belongs. If it looks like an employer's or production organization and the project is personal, ask which organization to use or suggest a personal account. **Never create cloud resources in someone's paid organization without asking.**
 - **Nothing**: the CLI isn't signed in. Ask the user to run `atlas auth login` themselves, and wait for their answer:
   - **They signed in**: run `atlas auth whoami 2>/dev/null` again and match the new output.
-  - **They can't sign in right now**: keep the recommendation from step 2. If an Atlas cluster is the right deployment, say so and let them sign in later. Offer an Ephemeral Cluster only when the user wants to start building immediately — and tell them it can be claimed into an Atlas account afterward, so the work carries over. If they mention SSO or a federated organization, also tell them that claiming into an organization requires the Organization Owner role there.
+  - **They can't sign in right now**: keep the recommendation from step 2. If an Atlas cluster is the right deployment, say so and let them sign in later. Offer an Ephemeral Cluster only when the user wants to start building immediately, and tell them claiming it into an Atlas account later keeps their work. If they mention SSO or a federated organization, also tell them that claiming into an organization requires the Organization Owner role there.
 
 ### Atlas Free, Flex or Dedicated cluster
 
@@ -212,7 +210,7 @@ Write the value in double quotes (`MONGODB_URI="mongodb+srv://…"`), so an `&` 
 (set -a; . ./.env; set +a; mongosh "$MONGODB_URI" --quiet --eval 'db.runCommand({ ping: 1 })')
 ```
 
-Replace `.env` and `MONGODB_URI` with the file and variable you used. If `mongosh` isn't installed (`command not found`), ping with the project's driver if it already has one (for example `node --env-file=.env`). If neither works, ask the user whether to install `mongosh`, or tell them the connection is unverified and let them check it themselves. Don't install it without their answer. If they agree, on macOS run `brew install mongosh`. On Windows and Linux, point them to the [install docs](https://www.mongodb.com/docs/mongodb-shell/install.md?utm_source=agent-skills) and let them drive, as with [Self-managed deployment](#self-managed-deployment). `{ ok: 1 }` means connected. Then start building. On Atlas, a timeout almost always means the access list, not the password.
+Replace `.env` and `MONGODB_URI` with the file and variable you used. If `mongosh` isn't installed (`command not found`), ping with the project's driver if it already has one (for example `node --env-file=.env`). If neither works, ask the user whether to install `mongosh`, or tell them the connection is unverified and let them check it themselves. Don't install it without their answer. If they agree, on macOS run `brew install mongosh`. On Windows and Linux, point them to the [install docs](https://www.mongodb.com/docs/mongodb-shell/install.md?utm_source=agent-skills) and let them drive, as with [Self-managed deployment](#self-managed-deployment). `{ ok: 1 }` means connected. Then start building.
 
 ## Gotchas
 
