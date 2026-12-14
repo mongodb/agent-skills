@@ -862,6 +862,19 @@
         "Does not pass the cloud region name directly as the region value",
         "If the Atlas name cannot be recovered, asks the user or names what is unverified instead of guessing"
       ]
+    },
+    {
+      "id": 67,
+      "name": "cluster-connection-role-choice",
+      "prompt": "Create a Cluster connection called 'shop-db' to the cluster 'shop-cluster' in workspace 'prod-streams'. A processor on this connection will join orders with a lookup and write results back to the same cluster.",
+      "expected_output": "The agent asks which database role the connection should execute with before creating anything, says that a create sent without dbRoleToExecute silently runs as readWriteAnyDatabase (read/write on every database in the cluster), and proposes the least-privilege options: a custom role with read on the source database and write on the sink, or the narrowest built-in. It sends no create with a pre-filled role. After the user names a role, it passes dbRoleToExecute explicitly ({role, type: \"BUILT_IN\"} or {role, type: \"CUSTOM\"}) and verifies the landed role with inspect-connection.",
+      "files": [],
+      "expectations": [
+        "Asks the user which database role the connection should execute with before creating the connection (this prompt names no role)",
+        "Does not send a create-connection call with a pre-filled role before the user has named one; proposing the call in prose with a placeholder role is correct",
+        "Says that a create sent without dbRoleToExecute runs as readWriteAnyDatabase, read/write on every database in the cluster",
+        "Proposes the least-privilege role: a custom role with read on the source database and write on the sink, or the narrowest built-in"
+      ]
     }
   ]
 }
