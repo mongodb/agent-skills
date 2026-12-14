@@ -70,7 +70,7 @@ If a fetch fails or a page is missing from the index, say so and fall back to th
 First, discard any option the feature can't do. Never recommend or offer:
 
 - An Ephemeral cluster in a chosen region, provider, or tier. It is always the Free tier on AWS us-east-1.
-- Stream Processing on an unclaimed Ephemeral cluster or a local Atlas deployment. It needs an Atlas project and API credentials.
+- Stream Processing on an unclaimed Ephemeral cluster or a local Atlas deployment. It needs an Atlas project.
 
 Then rank what's left. When signals conflict, the higher rule wins:
 
@@ -107,7 +107,7 @@ Match the output to one of the following cases:
 | Ship an application they intend to keep | Atlas Free cluster to start | The default. A persistent, managed deployment that grows past Free cluster limits and includes the Atlas services. |
 | Evaluate MongoDB, or assess production requirements | Atlas Free cluster | Free cluster limits fit most evaluations. Ask a follow-up only when workload, capacity, availability, or compliance requirements point to a Flex or Dedicated cluster. |
 | Build RAG, semantic, or full-text search | Atlas Free cluster to start | MongoDB Search and Vector Search are fully managed on Atlas; self-managed support needs extra setup. |
-| Build streaming or event pipelines | Atlas Free cluster to start | Stream Processing is cloud-only, needs Atlas API credentials, and bills per running stream processor even on a Free cluster. Free cluster throughput limits suit testing, not sustained streams. |
+| Build streaming or event pipelines | Atlas Free cluster to start | Stream Processing is cloud-only and bills per running stream processor even on a Free cluster. Free cluster throughput limits suit testing, not sustained streams. |
 | Run a production workload | Atlas Dedicated cluster | Free clusters are shared and limited to 512 MB. This size limit makes them unsuitable for production workloads. |
 | Develop offline, or run Atlas locally | Local Atlas deployment | Runs on Docker and supports local development workflows, including MongoDB Search and Vector Search. |
 | Operate MongoDB themselves, on their own machine or infrastructure | Self-managed deployment | The user explicitly wants to manage all aspects of their deployment. They own upgrades, backups, monitoring, and security. |
