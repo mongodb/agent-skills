@@ -62,7 +62,7 @@ If the user names a region that isn't listed, say this list doesn't include it a
 
 **Elicitation:** see **Elicitation** under MCP Tool Behaviors in SKILL.md.
 
-**Cluster `dbRoleToExecute`:** always pass it explicitly. The default and the scoped CUSTOM-role fix are in SKILL.md "MCP Tool Behaviors".
+**Cluster `dbRoleToExecute`:** the user chooses the role; the create passes it explicitly. The silent-default hazard and the verify step are in SKILL.md "MCP Tool Behaviors".
 
 **Immutability errors:** `STREAM_NETWORKING_CANNOT_BE_MODIFIED`, `STREAM_CONNECTION_TYPE_CANNOT_BE_MODIFIED`. What to do: SKILL.md, `update-connection` row.
 
