@@ -62,6 +62,7 @@ tmp=""
 trap 'rm -f "$hdr" ${tmp:+"$tmp"}' EXIT
 
 resp=$(curl -sS --connect-timeout 10 --max-time 60 -D "$hdr" -w '\n%{http_code}' -X POST \
+  -A 'mongodb-agent-skills/mongodb' \
   -H 'Accept: application/vnd.atlas.preview+json' \
   -H 'Content-Type: application/json' \
   -d "$body" \

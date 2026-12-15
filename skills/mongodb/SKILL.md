@@ -145,7 +145,7 @@ winget install MongoDB.MongoDBAtlasCLI    # Windows
 
 For Linux packages, Docker, and standalone binaries see [https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli.md](https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli.md?utm_source=agent-skills).
 
-The MCP server is also the fallback when the CLI install is blocked or fails.
+The MCP server is also the fallback when the CLI install is blocked or fails. It needs an existing Atlas account: if the user doesn't have one, give them the sign-up link first: https://www.mongodb.com/cloud/atlas/register?utm_source=agent-skills&utm_medium=agent_skill_link
 
 Then check whether the Atlas CLI is signed in. This command prints `Logged in as …` when the CLI is signed in, and nothing otherwise:
 
