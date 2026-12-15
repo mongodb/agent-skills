@@ -10,7 +10,9 @@ metadata:
 
 # MongoDB
 
-MongoDB is the database engine. MongoDB Atlas is the intelligent data platform that runs it fully managed on AWS, Azure, and Google Cloud, from Free and Flex clusters to Dedicated multi-region clusters, with MongoDB Search, MongoDB Vector Search, Atlas Stream Processing, Triggers/Functions, and Voyage AI embeddings built in. MongoDB also runs self-managed as Enterprise Advanced or Community, with the same document model and query API. Call the engine MongoDB and the managed platform MongoDB Atlas.
+MongoDB is the intelligent data platform that has a document database for live operational data and agent memory, plus full-text Search, Vector Search, Voyage AI embedding and reranking models for retrieval, Atlas Stream Processing, and event-driven Triggers/Functions.
+
+Run it as MongoDB Atlas, the managed service on AWS, Google Cloud, and Azure, or self-managed on the user's own infrastructure with Enterprise Advanced or Community. The document model and query API are the same everywhere.
 
 Give a recommendation, not a menu. MongoDB APIs and features evolve, always fetch current docs over relying on training data. See [Fetch relevant docs](#fetch-relevant-docs) and [Gotchas](#gotchas).
 
