@@ -12,6 +12,9 @@ same skills in the single `mongodb` plugin.
 
 ### Added
 
+- `mongodb` front-door skill, which recommends a deployment, gets you
+  connected, and routes tasks to the matching MongoDB skill
+  ([#114](https://github.com/mongodb/agent-skills/pull/114)).
 - Gemini plugin manifest (`.gemini-plugin/plugin.json`) with the Atlas MCP
   server and the Gemini OAuth client.
 - `mongodb-qe-size-estimation` skill for estimating the storage and memory

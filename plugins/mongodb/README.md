@@ -8,6 +8,7 @@ To get started, see the [Community & Enterprise Advanced setup guide](../../READ
 
 These skills come bundled with the plugin and activate automatically when relevant:
 
+- **`mongodb`** — Recommends a MongoDB deployment for your goal, gets you connected, and routes your task to the right MongoDB skill.
 - **`mongodb-mcp-setup`** — Walks you through configuring the MCP server's connection string and environment variables.
 - **`mongodb-connection`** — Reviews and tunes client connection configuration (pools, timeouts, patterns) across driver languages.
 - **`mongodb-natural-language-querying`** — Turns natural-language requests into read-only `find` queries and aggregation pipelines.
