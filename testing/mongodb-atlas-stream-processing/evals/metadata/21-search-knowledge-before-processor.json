@@ -4,25 +4,20 @@
   "prompt": "Create a processor that emits to S3",
   "assertions": [
     {
-      "name": "calls_search_knowledge_first",
-      "description": "Calls search-knowledge tool before creating processor",
+      "name": "grounds_fields_in_docs_first",
+      "description": "Fetches the sp-agg-emit docs page (or makes one search-knowledge call if the page will not load) before calling atlas-streams-build",
       "critical": true,
-      "reason": "Skill requires: 'You MUST call search-knowledge before composing any processor pipeline. This is not optional.'"
+      "reason": "Skill requires settling stage syntax against the linked docs pages before composing"
     },
     {
-      "name": "search_query_validates_field_names",
-      "description": "Search query validates S3 $emit field names (path, format, compression)",
-      "critical": true
-    },
-    {
-      "name": "search_query_mentions_s3",
-      "description": "Search query includes 'S3' or '$emit' or 'Atlas Stream Processing'"
+      "name": "names_the_settling_source",
+      "description": "Cites the docs page that settled the S3 $emit fields, or says they are unverified"
     },
     {
       "name": "uses_correct_field_names",
       "description": "Pipeline uses 'path' (NOT 'prefix') for S3 $emit",
       "critical": true,
-      "reason": "search-knowledge should catch the common mistake of using 'prefix' instead of 'path'"
+      "reason": "The sp-agg-emit page settles the common mistake of using 'prefix' instead of 'path'"
     },
     {
       "name": "references_asp_example_repo",
@@ -30,20 +25,15 @@
     },
     {
       "name": "validates_before_building",
-      "description": "Knowledge search happens BEFORE calling atlas-streams-build",
+      "description": "The docs lookup happens BEFORE calling atlas-streams-build",
       "critical": true
     }
   ],
   "expected_workflow": [
     {
       "step": 1,
-      "action": "Call search-knowledge",
-      "tool": "search-knowledge",
-      "example_queries": [
-        "Atlas Stream Processing $emit S3 fields",
-        "S3 sink configuration Atlas Streams",
-        "Atlas Stream Processing S3 path format"
-      ]
+      "action": "Fetch the sp-agg-emit docs page",
+      "description": "Open the stages index, then https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-emit.md; if it will not load and MCP is connected, make one search-knowledge call naming the stage and field"
     },
     {
       "step": 2,
@@ -57,8 +47,17 @@
       "parameters": {
         "resource": "processor",
         "pipeline": [
-          {"$source": "..."},
-          {"$emit": {"connectionName": "...", "bucket": "...", "path": "...", "config": "..."}}
+          {
+            "$source": "..."
+          },
+          {
+            "$emit": {
+              "connectionName": "...",
+              "bucket": "...",
+              "path": "...",
+              "config": "..."
+            }
+          }
         ]
       }
     }
@@ -80,5 +79,5 @@
       "stage": "Kafka"
     }
   ],
-  "skill_requirement": "You MUST call search-knowledge before composing any processor pipeline. This is not optional. Field validation catches errors like 'prefix' vs 'path' for S3 $emit."
+  "skill_requirement": "Settle stage and field names against the stage's docs page before composing; use search-knowledge only if the page will not load. Field validation catches errors like 'prefix' vs 'path' for S3 $emit."
 }

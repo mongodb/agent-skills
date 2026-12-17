@@ -1,71 +1,18 @@
 # Sizing & Parallelism Reference
 
-## Tier Hardware Specs
+**The docs own the numbers.** Tier specs (vCPU, RAM, bandwidth, maximum parallelism, Kafka partition limit) are in the [Tier Selection Guide](https://www.mongodb.com/docs/atlas/atlas-stream-processing/tier-guide.md?utm_source=agent-skills), and the state-memory ceiling and what happens past it are in [Limitations](https://www.mongodb.com/docs/atlas/atlas-stream-processing/limitations.md?utm_source=agent-skills). Fetch the page before quoting a number. This file covers how to choose.
 
-| Tier | vCPU | RAM | Bandwidth | Max Parallelism | Kafka Partitions | Use case |
-|------|------|-----|-----------|-----------------|------------------|----------|
-| SP2  | 0.25 | 512MB | 50 Mbps | 1 | 32 | Minimal filtering, testing |
-| SP5  | 0.5 | 1GB | 125 Mbps | 2 | 64 | Simple filtering and routing |
-| SP10 | 1 | 2GB | 200 Mbps | 8 | Unlimited | Moderate workloads, joins, grouping |
-| SP30 | 2 | 8GB | 750 Mbps | 16 | Unlimited | Windows, JavaScript UDFs, production |
-| SP50 | 8 | 32GB | 2500 Mbps | 64 | Unlimited | High throughput, large window state |
+> Verify a stage's `parallelism` field against its own docs page before any tier math. If the user asserts `parallelism` on a stage whose page has no such field, correct them — never compute tier math on a field the stage does not have.
 
-**Memory rule:** 20% is reserved for overhead. User state (window accumulation, sort buffers) must stay below 80% of tier RAM. Exceeding this causes OOM failure.
+## Parallelism
 
-## How Parallelism Works
+The [Parallelism section of the Tier Selection Guide](https://www.mongodb.com/docs/atlas/atlas-stream-processing/tier-guide.md?utm_source=agent-skills#parallelism) lists the stages that accept `parallelism`, gives the cumulative-parallelism formula with a worked example, and maps each tier to its maximum. Each stage's own page says which variants take the field; for `$emit`, only some sinks do.
 
-Every stage in a pipeline runs with default `parallelism: 1`. This base level is included in your tier at no additional cost.
-
-When you need higher throughput for specific stages, increase their parallelism beyond 1. **Only values > 1 count toward your tier's maximum.**
-
-Stages that commonly benefit from parallelism:
-- `$merge` — concurrent writes to Atlas
-- `$lookup` — concurrent reads for enrichment
-- `$https` — concurrent API calls
-
-## Parallelism Calculation
-
-**Formula:** `Total Parallelism = sum of (parallelism - 1) for all stages where parallelism > 1`
-
-### Tier Selection Algorithm
-
-```
-If Total Parallelism = 0:   → SP2  (max 1)
-If Total Parallelism = 1:   → SP5  (max 2)
-If Total Parallelism ≤ 8:   → SP10 (max 8)
-If Total Parallelism ≤ 16:  → SP30 (max 16)
-If Total Parallelism ≤ 64:  → SP50 (max 64)
-```
-
-### Worked Examples
-
-**Simple pipeline (all parallelism = 1):**
-```
-$source:    parallelism = 1  (does not count)
-$match:     parallelism = 1  (does not count)
-$merge:     parallelism = 1  (does not count)
-
-Total = 0 → SP2
-```
-
-**Medium pipeline:**
-```
-$source:    parallelism = 1  (does not count)
-$match:     parallelism = 1  (does not count)
-$lookup:    parallelism = 4  (counts as 3)
-$merge:     parallelism = 4  (counts as 3)
-
-Total = 3 + 3 = 6 → SP10 (max 8)
-```
-
-**Complex pipeline:**
-```
-$source:    parallelism = 1  (does not count)
-$https:     parallelism = 6  (counts as 5)
-$merge:     parallelism = 8  (counts as 7)
-
-Total = 5 + 7 = 12 → SP30 (max 16)
-```
+How to use it:
+- Every stage runs at `parallelism: 1` by default, at no extra cost. Raise it only on the I/O-bound stage that is the bottleneck.
+- Only values above 1 count. Compute the processor's cumulative parallelism with the docs formula, then take the smallest tier whose maximum covers it: that is the **minimum** tier. On a running processor, `stats.addedParallelism` reports the same number.
+- A user asking for `parallelism` on a stage that has none (`$https`, an async `$externalFunction`; a `$source` takes only `initialSync.parallelism`, which sizes the initial sync, not the pipeline) needs a bigger tier instead.
+- Parallelism alone does not size a pipeline. Check throughput and memory against the tier table before recommending SP2 or SP5 for anything other than testing.
 
 ### API Error for Parallelism Exceeded
 
@@ -75,7 +22,7 @@ If you specify a tier too small for the pipeline's parallelism, the API returns:
 (Requested: X, Limit: Y). Minimum tier for this workload: SPxx or larger."
 ```
 
-Solution: Use `atlas-streams-manage` → `stop-processor`, then `start-processor` with a higher `tier` value.
+Solution: restart on a higher tier (Phase 3 below).
 
 ## Complexity-Based Tier Selection
 
@@ -88,75 +35,35 @@ When parallelism is all default (1), choose tier based on pipeline complexity:
 | `$lookup` or `$https` enrichment | Medium | SP10 |
 | `$group` aggregation | Medium | SP10 |
 | `$tumblingWindow` or `$hoppingWindow` | Medium-High | SP10-SP30 |
-| `$sessionWindow` | High | SP30 |
-| `$function` (JavaScript UDFs) | High | SP30+ |
+| `$sessionWindow` | High | SP30 recommended |
+| `$function` (JavaScript UDFs) | High | SP30 recommended |
 | Large window state (many unique keys) | Very High | SP30-SP50 |
 | Multiple windows or chained enrichment | Very High | SP50 |
 
-### Complexity Scoring Heuristic
+**Enforced floor:** below the engine-reported minimum tier, start and modify are rejected with "current tier is below the minimum tier required by this pipeline" (see SKILL.md, Tiers & Billing).
 
-For automated tier recommendation, score the pipeline:
-
-| Feature | Points |
-|---------|--------|
-| `$function` (JavaScript) | +40 |
-| Window operations (`$tumblingWindow`, `$hoppingWindow`, `$sessionWindow`) | +30 |
-| `$lookup` or `$https` enrichment | +20 |
-| `$group` aggregation | +15 |
-| Kafka source integration | +15 |
-| `$sort` operations | +10 |
-| Pipeline has 5+ stages | +5 |
-| Pipeline has 8+ stages | +10 |
-| Pipeline has 12+ stages | +20 |
-
-**Score → Tier mapping:**
-- 0-10: SP2
-- 11-20: SP5
-- 21-40: SP10
-- 41-60: SP30
-- 61+: SP50
-
-**Tier selection:** the parallelism calculation sets the minimum tier. Use the complexity score only to decide whether to add headroom (usually one tier up); do not go below the parallelism-derived tier.
+**Tier selection:** the parallelism calculation sets the **minimum** tier. Take the higher of that and the SP30 recommendation for `$sessionWindow` and `$function` (SKILL.md, Tiers & Billing; not enforced), then use the complexity table only to decide whether to add headroom (usually one tier up); do not go below the parallelism-derived tier.
 
 ## Billing
 
-Charges are **per-hour, calculated per-second**, only while the processor is running.
+The billing model, hourly prices by tier and region, and the costs billed on top of the tier (data transfer, VPC peering, PrivateLink) are on [Stream Processing Costs](https://www.mongodb.com/docs/atlas/billing/stream-processing-costs.md?utm_source=agent-skills). Quote prices from that page, never from memory.
 
-- `start-processor` begins billing
-- `stop-processor` stops billing
-- Stopped processors retain state for 45 days at no charge
-
-**What's included in the tier price:**
-- Compute (vCPU and RAM)
-- State storage
-- Base parallelism (parallelism = 1 for all stages)
-
-**Additional costs (separate from tier):**
-- Data transfer egress (varies by cloud provider and transfer type: intra-region, inter-region, internet)
-- VPC Peering (AWS and GCP)
-- Private Link connectivity
-
-For current pricing: https://www.mongodb.com/docs/atlas/billing/stream-processing-costs/?utm_source=agent-skills
+Stopping, not deleting, is how to pause cost. When a design adds private networking or cross-region or internet egress, say that it adds cost beyond the tier.
 
 ## Sizing Workflow with MCP Tools
 
 ### Phase 1: Pre-deployment estimate
 
-1. Score the pipeline using the complexity heuristic above
-2. Calculate parallelism needs using the formula
-3. Take the higher recommendation
-4. Start with that tier (or one tier lower for cost savings during testing)
+1. Calculate parallelism needs using the formula
+2. Pick the tier with the Tier selection rule above
+3. Start with that tier. For testing, go one tier lower only when Total Parallelism is 0 or 1.
 
 ### Phase 2: Validation
 
-1. Deploy the processor: `atlas-streams-build` → `resource: "processor"` with `autoStart: true`
+1. Deploy with `autoStart: false` and start after the user confirms (SKILL.md, Safety Rules)
 2. Let it run for a representative period
-3. Check stats: `atlas-streams-discover` → `diagnose-processor`
-4. Review `memoryUsageBytes`:
-   - Below 50% of tier RAM → over-provisioned, consider downsizing
-   - 50-70% → good fit
-   - 70-80% → at limit, monitor closely
-   - Above 80% → under-provisioned, upgrade before it OOMs
+3. Check stats: `atlas-streams-discover` → `inspect-processor` (its raw stats include `stats.stateSize`, the bytes of window state)
+4. Window state can't exceed 80% of the tier's RAM: as `stats.stateSize` approaches that, restart the processor on a higher tier. A stateless pipeline holds little or no window state, so a low `stateSize` is not evidence of over-provisioning
 
 ### Phase 3: Optimization
 
