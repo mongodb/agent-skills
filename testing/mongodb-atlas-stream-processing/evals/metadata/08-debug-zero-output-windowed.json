@@ -56,8 +56,8 @@
   },
   "fix_steps": [
     "Stop the processor: atlas-streams-manage action='stop-processor'",
-    "Modify pipeline to add partitionIdleTimeout to $source",
-    "Restart processor: atlas-streams-manage action='start-processor' with resumeFromCheckpoint=false to reprocess"
+    "Add partitionIdleTimeout to $source with resumeFromCheckpoint=false on the modify request (mongosh modify(), or modify-processor if the tool's description says it accepts the field)",
+    "Restart processor: atlas-streams-manage action='start-processor' once inspect-processor shows the new pipeline"
   ],
   "diagnostic_pattern": "State: STARTED + zero output + windowed pipeline → likely idle Kafka partitions blocking window closure"
 }

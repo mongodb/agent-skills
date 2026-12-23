@@ -61,11 +61,11 @@ Each eval validates that the skill:
 ### Pre-Deployment Validation
 - Always list and inspect connections before creating processors
 - Validate connection names match intended targets
-- Present connection summary to user for confirmation
+- Present a connection summary; wait for confirmation only when a check raises a warning
 
 ### Pipeline Construction
-- Start with `$source`, end with `$merge`/`$emit`
-- Include DLQ configuration for production processors
+- Start with `$source`, end with exactly one sink: `$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction`
+- Include a `dlq` block when a stage's effective `onError` is `"dlq"` or the user asks; for other production processors, offer one in prose
 - Add `partitionIdleTimeout` for windowed Kafka pipelines
 - Use `onError: "dlq"` for `$https` and `$externalFunction` stages
 

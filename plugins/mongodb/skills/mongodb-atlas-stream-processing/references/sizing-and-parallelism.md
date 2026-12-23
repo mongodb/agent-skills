@@ -40,7 +40,7 @@ When parallelism is all default (1), choose tier based on pipeline complexity:
 | Large window state (many unique keys) | Very High | SP30-SP50 |
 | Multiple windows or chained enrichment | Very High | SP50 |
 
-**Enforced floor:** below the engine-reported minimum tier, start and modify are rejected with "current tier is below the minimum tier required by this pipeline" (see SKILL.md, Tiers & Billing).
+**Enforced floor:** below the engine-reported minimum tier, start and modify are rejected with "current tier is below the minimum tier required by this pipeline" (SKILL.md, Tiers & Billing).
 
 **Tier selection:** the parallelism calculation sets the **minimum** tier. Take the higher of that and the SP30 recommendation for `$sessionWindow` and `$function` (SKILL.md, Tiers & Billing; not enforced), then use the complexity table only to decide whether to add headroom (usually one tier up); do not go below the parallelism-derived tier.
 
@@ -56,21 +56,25 @@ Stopping, not deleting, is how to pause cost. When a design adds private network
 
 1. Calculate parallelism needs using the formula
 2. Pick the tier with the Tier selection rule above
-3. Start with that tier. For testing, go one tier lower only when Total Parallelism is 0 or 1.
+3. Start with that tier. For testing, go one tier lower only when the cumulative parallelism is 0 or 1.
 
 ### Phase 2: Validation
 
 1. Deploy with `autoStart: false` and start after the user confirms (SKILL.md, Safety Rules)
-2. Let it run for a representative period
+2. Let it run through a representative period: at least one peak in the source's traffic and, for a windowed pipeline, several full windows
 3. Check stats: `atlas-streams-discover` → `inspect-processor` (its raw stats include `stats.stateSize`, the bytes of window state)
-4. Window state can't exceed 80% of the tier's RAM: as `stats.stateSize` approaches that, restart the processor on a higher tier. A stateless pipeline holds little or no window state, so a low `stateSize` is not evidence of over-provisioning
+4. Window state can't exceed 80% of the tier's RAM: once `stats.stateSize` passes 70% at peak, restart the processor on a higher tier. A stateless pipeline holds little or no window state, so a low `stateSize` is not evidence of over-provisioning
 
 ### Phase 3: Optimization
 
+If traffic varies or the user doesn't want to tune by hand, offer [vertical autoscaling](https://www.mongodb.com/docs/atlas/atlas-stream-processing/autoscaling.md?utm_source=agent-skills): set `autoscaling` with a `minTier` at or above the pipeline's minimum tier and a `maxTier` (without one, Atlas uses the workspace's `maxTierSize`, and the processor won't start if that's unset).
+
+To [scale manually](https://www.mongodb.com/docs/atlas/atlas-stream-processing/tier-guide.md?utm_source=agent-skills#scaling):
+
 1. Stop processor: `atlas-streams-manage` → `stop-processor`
 2. Restart with adjusted tier: `atlas-streams-manage` → `start-processor` with `tier` override
-3. Monitor for another period
-4. Repeat until right-sized
+3. Monitor for another representative period
+4. Stop when the processor is right-sized: at peak it keeps up with the source, `stats.stateSize` stays under 70% of RAM, and the next tier down would break one of those or fall below the minimum tier
 
 ### Cost Optimization: Time-of-Day Strategy
 

@@ -15,7 +15,7 @@ Types the MCP tool accepts (its `connectionType` enum is the authority):
 
 Source/sink roles per type are on the registry page above, the complete and current list; check it before assuming a type is unsupported. Not in its table: SchemaRegistry and DataCatalog are metadata-only (never a stage's own `connectionName`), and Sample is a test source. A Cluster connection is a change-stream source as well as a sink.
 
-For Lambda (`$externalFunction`) sync and async modes and when `as` applies, see the [`$externalFunction`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-externalfunction.md?utm_source=agent-skills) page.
+For Lambda (`$externalFunction`) sync and async modes and when `as` applies, read the [`$externalFunction`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-externalfunction.md?utm_source=agent-skills) page.
 
 ## Connection Naming Best Practices
 
@@ -62,7 +62,19 @@ If the user names a region that isn't listed, say this list doesn't include it a
 
 **Elicitation:** see **Elicitation** under MCP Tool Behaviors in SKILL.md.
 
-**Cluster `dbRoleToExecute`:** the user chooses the role; the create passes it explicitly. The silent-default hazard and the verify step are in SKILL.md "MCP Tool Behaviors".
+### What the create call carries
+
+Every create sends `projectId`, `workspaceName`, `connectionName`, `connectionType`, and any non-secret value the user already gave. The tool's form collects the rest, except:
+
+| Type | Also send in `connectionConfig` | Why |
+|------|------|-----|
+| Cluster | `dbRoleToExecute`, when the user named a role or the tool won't ask for one | SKILL.md, Cluster role |
+| DataCatalog | `catalogProvider` | The call fails without it, and it can't change later |
+| Https | Non-secret `headers` (such as `Content-Type`) | If the form asks for an auth header, the user enters it there. Otherwise the user adds it in the Atlas UI ([Add a Connection](https://www.mongodb.com/docs/atlas/atlas-stream-processing/add-sp-connection.md?utm_source=agent-skills), HTTPS) |
+| GCPPubSub | `publicPrivateNetworking`, only if the user wants private networking | It can't be added later: name the field when you ask. Tell the user Pub/Sub is sink-only, so the processor needs another source |
+| Any type on private networking | `networking.access` (Kafka, S3, Kinesis) or `publicPrivateNetworking.access` (Lambda, Pub/Sub, Azure Blob) | The form doesn't offer it, and it can't be added later |
+
+**Kafka** needs none of these: the form asks for the mechanism, then for the credentials that mechanism uses. If `inspect-connection` shows no username on a SASL connection, the server never asked for credentials; the user adds them in the Atlas UI.
 
 **Immutability errors:** `STREAM_NETWORKING_CANNOT_BE_MODIFIED`, `STREAM_CONNECTION_TYPE_CANNOT_BE_MODIFIED`. What to do: SKILL.md, `update-connection` row.
 
@@ -88,7 +100,7 @@ The call leaves out `username` and `password` (SKILL.md, Elicitation).
 Tool-specific notes:
 
 - **Kafka:** for Confluent Cloud, use `mechanism: "PLAIN"`; the user enters the API key as `username` and the API secret as `password` (SKILL.md, Elicitation).
-- **Cluster (Atlas):** `clusterName` is required and must be a cluster in the same project (verify with `atlas-list-clusters`). `dbRoleToExecute`: see SKILL.md "MCP Tool Behaviors". Optional `clusterGroupId` for cross-project (requires org-level enablement).
+- **Cluster (Atlas):** `clusterName` is required and must be a cluster in the same project (verify with `atlas-list-clusters`). `dbRoleToExecute`: follow "Cluster role" in SKILL.md. Optional `clusterGroupId` for cross-project (requires org-level enablement).
 ### SchemaRegistry
 Use a Schema Registry when Kafka messages are Avro: the registry holds the schemas a Kafka `$source` decodes with and a Kafka `$emit` encodes with. `connectionType` MUST be `"SchemaRegistry"` (not `"Kafka"` or `"Https"`). Its settings (provider, registry URLs, authentication type) are on [Add a Connection](https://www.mongodb.com/docs/atlas/atlas-stream-processing/add-sp-connection.md?utm_source=agent-skills). Its secrets follow SKILL.md's Elicitation rule. A SchemaRegistry connection is never referenced from a stage's `connectionName` — it attaches only through the stage-level `schemaRegistry` key on a Kafka `$source` or `$emit` stage (`$emit: {connectionName, topic, schemaRegistry: {connectionName, valueSchema: {...}}}`); there is no mid-pipeline schema-registry stage.
 ### DataCatalog

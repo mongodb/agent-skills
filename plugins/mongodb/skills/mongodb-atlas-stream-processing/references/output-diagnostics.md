@@ -82,11 +82,22 @@ Ask the user what the processor does, or inspect the pipeline:
 ### Step 2: Check processor state
 
 - `atlas-streams-discover` → `diagnose-processor`
-- If state is FAILED → the problem is not low output, it's a crash. See debugging trees in [development-workflow.md](development-workflow.md).
+- If state is FAILED → the problem is not low output, it's a crash. Read "Processor Startup Failures" in [development-workflow.md](development-workflow.md#processor-startup-failures) for the causes to check.
 
 ### Step 3: Check operational logs
 
 - When the `diagnose-processor` report has no error text, it is in the [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/?utm_source=agent-skills#stream-processing-logs). They contain runtime errors: Kafka producer/consumer failures, schema serialization issues, OOM events, connection timeouts
+
+### Before Steps 4 and 5: database access
+
+Steps 4 and 5 read collections with the MongoDB `count` and `find` tools. Connect to the cluster that holds the collection first, with the server's connect tool (`atlas-connect-cluster` on the local server, which may create a temporary database user, so tell the user; `remote-atlas-connect` on the hosted one).
+
+#### Without database access
+
+If those tools or the access are missing, don't stop the diagnosis:
+- **DLQ:** take the DLQ count from the `diagnose-processor` or `inspect-processor` stats. Ask the user to open the DLQ collection in the Atlas UI and share `operatorName` and `errInfo` from a few recent documents.
+- **Output:** compare the input and output counts in the same stats, and ask the user whether recent documents are in the output collection.
+- Say which checks you couldn't run.
 
 ### Step 4: Check DLQ
 
@@ -118,12 +129,12 @@ Match the evidence to these patterns. `diagnose-processor` supplies state and st
 | **State: FAILED + multiple restarts** | Connection-level error (bypasses DLQ) | Check operational logs for repeated error; fix connection config or pipeline |
 | **State: STARTED + zero output + windowed pipeline** | Idle Kafka partitions blocking window closure | Add the source idle timeout (SKILL.md, Pipeline Rules & Warnings) |
 | **State: STARTED + zero output + non-windowed** | Source has no data or filter too strict | Check if source (Kafka topic, collection) has data; review `$match` filters |
-| **High `stats.stateSize` approaching tier memory** (from `inspect-processor`) | OOM risk — window state or pipeline too large | Upgrade to higher tier (see sizing-and-parallelism.md) |
+| **High `stats.stateSize` approaching tier memory** (from `inspect-processor`) | OOM risk — window state or pipeline too large | Past 70% of tier RAM, restart on a higher tier; read [sizing-and-parallelism.md](sizing-and-parallelism.md) to choose it |
 | **DLQ count increasing** | Per-document processing errors | Read the failing stage and reason from the DLQ collection (Step 4) |
 
 **When providing fix steps:**
 - Name the most likely root cause the evidence supports, or state what evidence is needed
-- Provide concrete, ordered steps (e.g., "stop → modify pipeline to add partitionIdleTimeout → restart with resumeFromCheckpoint: false"). With resumeFromCheckpoint false, window state is dropped and a Kafka source resumes from its consumer group's committed offsets; `auto_offset_reset` applies only when the group has none ([`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md?utm_source=agent-skills)).
+- Provide concrete, ordered steps (e.g., "stop → modify pipeline → confirm it saved → start"). Adding `partitionIdleTimeout` changes `$source`, which needs `resumeFromCheckpoint: false` on the modify once the processor has run: read [Checkpoint-Incompatible Changes](development-workflow.md#checkpoint-incompatible-changes) for the steps and what they discard. After the checkpoint is cleared, a Kafka source resumes from its consumer group's committed offsets; `auto_offset_reset` applies only when the group has none ([`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md?utm_source=agent-skills)).
 - When `diagnose-processor` is blocked, denied, or inconclusive, walk the symptom → cause → fix table and deliver, for each likely cause, the fix and the evidence (diagnose output field or log line) that would confirm it
 
 ## Contextual Factors

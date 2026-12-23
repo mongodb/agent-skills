@@ -6,9 +6,9 @@ This skill requires the MongoDB MCP Server with Atlas Stream Processing tools en
 
 Check if the MongoDB MCP Server is connected to your environment.
 
-**If not connected:**
-- Install the MongoDB MCP Server
-- Configure its Atlas API credentials (SKILL.md, Prerequisites)
+**If not connected**, use the `mongodb-mcp-setup` skill when it's available. Otherwise:
+- **Local server:** install the MongoDB MCP Server and set its Atlas API credentials (SKILL.md, Prerequisites)
+- **Hosted Atlas server:** connect it and complete the Atlas sign-in, or configure it with a service account. For the sign-in, an Organization Owner has to enable AI client access for the organization first ([Get Started](https://www.mongodb.com/docs/mcp-server/get-started/?utm_source=agent-skills))
 
 ## Step 2: Verify Tool Availability
 
@@ -17,6 +17,8 @@ Check that all four streams tools are available:
 - `atlas-streams-build`
 - `atlas-streams-manage`
 - `atlas-streams-teardown`
+
+If only `atlas-streams-discover` is there, the server is read-only (SKILL.md, Read-only mode).
 
 ## Fallback Options (Limited Functionality)
 
@@ -47,4 +49,4 @@ sp.process([
 
 ## Recommended Action
 
-**Configure the MongoDB MCP Server with the streams tools enabled and Atlas API credentials set** to get elicitation, build-time checks, and `diagnose-processor`. Until then, use the Atlas CLI for operations and `sp.process()` for prototyping.
+**Configure the MongoDB MCP Server with the streams tools enabled**, using API credentials (local) or an Atlas sign-in or service account (hosted), for full capabilities: elicitation, build-time checks, and `diagnose-processor`. Until then, use the Atlas CLI for operations and `sp.process()` for prototyping.

@@ -30,9 +30,9 @@ Stage choice and placement: [pipeline-patterns.md](pipeline-patterns.md).
    - Sink connections (Cluster for `$merge`, Kafka for `$emit`, S3, Kinesis)
    - Enrichment connections (Https for `$https`, Cluster for `$lookup`)
 
-2. Create each connection (minimal create):
-   - `atlas-streams-build` → `resource: "connection"` with the minimal create (SKILL.md, Elicitation)
-   - See [connection-configs.md](connection-configs.md) for type-specific schemas
+2. Create each connection:
+   - `atlas-streams-build` → `resource: "connection"` (SKILL.md, Elicitation and Cluster role)
+   - Before a Cluster, DataCatalog, Https, or privately networked connection, read [What the create call carries](connection-configs.md#what-the-create-call-carries) for the fields the form doesn't collect
 
 3. Verify connections:
    - `atlas-streams-discover` → `list-connections` — confirm all created
@@ -69,7 +69,7 @@ atlas-streams-discover → action: "inspect-connection",
   - ✅ GOOD: connection "cluster-restore-test" → actual target "ClusterRestoreTest"
 - [ ] For Cluster connections: verify the `clusterName` field points to the intended cluster
 
-**Step 3: Present validation summary to user**
+**Step 3: Show the validation summary**
 
 Always show the user what connections will be used:
 ```
@@ -79,14 +79,15 @@ Always show the user what connections will be used:
       Warning: Connection name 'atlascluster' doesn't match actual cluster 'ClusterRestoreTest'
  - ✅ weather-api → https://api.example.com/v1/... (READY)
 
-Proceed with processor creation?"
+'atlascluster' points at 'ClusterRestoreTest'. Is that the cluster you want?"
 ```
 
-**Step 4: Wait for user confirmation if warnings exist**
+**Step 4: Create, or wait on a warning**
 
-If any connection name doesn't match its target, ask the user to confirm before proceeding.
-
-**Step 5: Only then create the processor**
+- **No warnings:** create the processor right after the summary, without asking.
+- **A warning:** wait for the user's answer before creating. Warnings are a name that doesn't match its target, a state other than READY, a type that doesn't fit its stage, or a sink collection that already holds data.
+- **A missing connection:** create it first; the processor create fails without it.
+- `autoStart: true` starts billing, so it always needs a go-ahead (SKILL.md, Safety Rules).
 
 This validation workflow prevents:
 - Creating processors with non-existent connections (fails immediately)
@@ -126,9 +127,21 @@ Add one stage type at a time and test at each step. Each step writes to its own 
 **Goal:** Processor running at appropriate tier with monitoring.
 
 1. Right-size the tier:
-   - See [sizing-and-parallelism.md](sizing-and-parallelism.md) for tier selection
+   - Read [sizing-and-parallelism.md](sizing-and-parallelism.md) for tier selection
 
 2. Use descriptive processor names (e.g., `fraud-detector`, `order-enricher`, `iot-rollup`)
+
+## Checkpoint-Incompatible Changes
+
+Use this when a processor that has run needs a change to `$source` (including adding an idle timeout), a window's type, interval, hop size, or allowed lateness, or needs its window removed ([limitations](https://www.mongodb.com/docs/atlas/atlas-stream-processing/manage-stream-processor/?utm_source=agent-skills#limitations)). A processor still in CREATED has no checkpoint, so `modify-processor` works on it.
+
+Without the right flag the API answers "resumeFromCheckpoint must be false to …". `resumeFromCheckpoint: false` has to be on the **modify** request: stopping and restarting with it drops window state and still runs the old pipeline.
+
+If the tool's description says `modify-processor` accepts the field, pass it there. If the description limits it to `start-processor`, or the update still fails with that error, keep the processor: stop it, then have the user run `sp.<name>.modify([<full new pipeline>], {resumeFromCheckpoint: false})` in `mongosh` ([modify a stream processor](https://www.mongodb.com/docs/atlas/atlas-stream-processing/manage-stream-processor/?utm_source=agent-skills)).
+
+1. Before the change, tell the user what is lost and get a go-ahead: open windows and their state are dropped, and the source doesn't replay from the beginning. A Kafka source resumes from its consumer group's committed offsets. A change stream starts from the current position, so events that arrived while it was stopped can be missed.
+2. Run `inspect-processor` and confirm the new pipeline is saved.
+3. Warn about billing, then `start-processor` with no `resumeFromCheckpoint`: the modify already cleared the checkpoint.
 
 ## Debugging Decision Trees
 
@@ -153,7 +166,7 @@ Add one stage type at a time and test at each step. Each step writes to its own 
    - Schema mismatches in source data
    - `$https` enrichment failures (API down, auth expired)
    - Type errors in `$addFields` or `$project` expressions
-3. Fix: `stop-processor` → `modify-processor` (fix pipeline) → `start-processor`
+3. Fix: `stop-processor` → `modify-processor` (fix pipeline) → `start-processor`. If the fix touches `$source` or the window, follow Checkpoint-Incompatible Changes above
 
 ### Performance Issues (Running but slow)
 1. `atlas-streams-discover` → `diagnose-processor` — check stats
@@ -168,17 +181,18 @@ Add one stage type at a time and test at each step. Each step writes to its own 
 | DLQ filling up | Schema mismatch, `$https` failures, type errors | Read DLQ reasons ([output-diagnostics.md](output-diagnostics.md), Step 4) → fix pipeline or connection |
 | Zero output (transformation) | Connection issue, wrong topic, filter too strict | Check source health → verify connections → check `$match` |
 | Zero output (alert) | Probably normal — no anomalies detected | Verify with known test event |
-| Windows not closing, OOM | See [output-diagnostics.md](output-diagnostics.md) | |
-| Slow throughput | Low parallelism on I/O stages | See [sizing-and-parallelism.md](sizing-and-parallelism.md) |
+| Windows not closing | Idle Kafka partition or Kinesis shard | Add the source idle timeout (Checkpoint-Incompatible Changes above) |
+| OOM | Window state or pipeline too large for the tier | Compare `stats.stateSize` with the limit in [sizing-and-parallelism.md](sizing-and-parallelism.md) → restart on a higher tier |
+| Slow throughput | Low parallelism on I/O stages | Read [sizing-and-parallelism.md](sizing-and-parallelism.md) for which stages take `parallelism` and the tier it needs |
 | 404 on workspace | Doesn't exist or misspelled | `discover` → `list-workspaces` |
 | 409 on create | Name already exists | Inspect existing resource or pick new name |
 | 402 Payment Required | No payment method on the organization | SKILL.md, Tiers & Billing |
 | "processor must be stopped" | Tried to modify running processor | `manage` → `stop-processor` first |
-| "must choose at least one role" | Cluster connection whose `dbRoleToExecute` has no `role` | Pass a scoped CUSTOM role (SKILL.md, MCP Tool Behaviors) |
+| "must choose at least one role" | Cluster connection whose `dbRoleToExecute` has no `role` | Pass the role the user chose (SKILL.md, Cluster role) |
 | "No cluster named X" | Cluster doesn't exist in project | `atlas-list-clusters` to verify |
 | IAM role ARN not found | ARN not registered in project | Register via Atlas → Cloud Provider Access |
 | dataProcessRegion format | Wrong region format | Pick a label from the Region Mapping Reference in [connection-configs.md](connection-configs.md) |
-| 401 / 403 on API call | The MCP server's API key is invalid, expired, or has no role in this project | Ask the user to check the key and its project role in Atlas (SKILL.md, Safety Rules) |
+| 401 / 403 on API call | The MCP server's credentials or sign-in are invalid or expired, or have no role in this project | Ask the user to check the service account (local server, or a hosted one set up with it) or sign in again (hosted server), and check the project role in Atlas |
 | 429 rate limit | Too many API calls | Wait and retry; avoid tight loops of discover calls |
 
 ## Pre-Deploy Quality Checklist
