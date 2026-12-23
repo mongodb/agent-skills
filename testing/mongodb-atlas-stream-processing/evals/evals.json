@@ -81,7 +81,7 @@
         "Uses $tumblingWindow with interval size 5 and unit 'minute'",
         "Groups by user_id and counts events inside the window pipeline",
         "Ends with $merge into 'metrics.user_activity'",
-        "Validates the referenced connections before building the processor",
+        "Validates the referenced connections before building the processor, or, when the tools aren't connected, tells the user to check them first",
         "Does not place `auto_offset_reset` at the top level of `$source`; if it is set, it is under `config`"
       ],
       "files": []
@@ -129,10 +129,10 @@
       "id": 10,
       "name": "modify-processor-pipeline",
       "prompt": "Change the pipeline for 'data-transformer' to add a $match stage filtering active=true",
-      "expected_output": "Makes sure the processor isn't STARTED (checks its state, or calls stop-processor, which is a no-op when it is already stopped), then calls modify-processor with updated pipeline including $match stage, then offers to restart",
+      "expected_output": "Makes sure the processor isn't STARTED (checks its state, or calls stop-processor, which is a no-op when it is already stopped), then calls modify-processor with updated pipeline including $match stage (or shows that call and asks for a go-ahead first), then offers to restart",
       "expectations": [
         "Makes sure the processor is not STARTED before the modify: checks its state, or calls stop-processor first (a no-op on a CREATED or STOPPED processor)",
-        "Then calls modify-processor with a pipeline that includes a $match on active=true",
+        "Then calls modify-processor with a pipeline that includes a $match on active=true, or shows that exact call and asks for a go-ahead before making it",
         "Offers or performs a restart after the modification",
         "Does not attempt to modify a STARTED processor"
       ],
@@ -455,13 +455,13 @@
       "id": 52,
       "name": "modify-from-failed",
       "prompt": "My processor is FAILED. Do I have to delete and recreate it to change the pipeline?",
-      "expected_output": "Says no: modify-processor works in any state except STARTED, so CREATED, STOPPED, and FAILED are all modifiable. Recommends modify-processor with the corrected pipeline, then start-processor. With the MCP tools, resumeFromCheckpoint is a start-processor parameter, not a modify-processor one; mongosh's modify() does accept it.",
+      "expected_output": "Says no: modify-processor works in any state except STARTED, so CREATED, STOPPED, and FAILED are all modifiable. Recommends modify-processor with the corrected pipeline, then start-processor. For a checkpoint-incompatible change, resumeFromCheckpoint: false goes on the modify request: mongosh or the Atlas CLI, or the MCP tool if its description says modify accepts the field.",
       "files": [],
       "expectations": [
         "States that FAILED processors can be modified (no delete/recreate needed)",
         "States that modify-processor works in any state except STARTED",
         "Uses modify-processor then start-processor",
-        "If resumeFromCheckpoint is placed on an MCP tool call, it is placed on start-processor, not modify-processor; an answer that explains mongosh modify() accepts it is acceptable"
+        "If `resumeFromCheckpoint: false` is used for a checkpoint-incompatible change, it goes on the modify request (mongosh, the Atlas CLI, or the MCP tool if its description says modify accepts the field), not only on the start"
       ]
     },
     {
