@@ -107,7 +107,7 @@ Add one stage type at a time and test at each step. Each step writes to its own 
 **Step 4: Add windowing or enrichment** (if needed)
 
 **Step 5: Add error handling**
-- DLQ: follow SKILL.md's DLQ rule. Use `"fail"` only when the user asks for fail-fast behavior.
+- DLQ: follow SKILL.md's DLQ rule. Set `onError: "fail"` (`$https` and `$externalFunction` only) when the user asks for fail-fast behavior.
 - Add `$ifNull` for optional enrichment fields
 
 ### Phase 4: Testing & Validation

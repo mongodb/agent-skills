@@ -49,4 +49,4 @@ sp.process([
 
 ## Recommended Action
 
-**Configure the MongoDB MCP Server with the streams tools enabled**, using API credentials (local) or an Atlas sign-in or service account (hosted), for full capabilities: elicitation, build-time checks, and `diagnose-processor`. Until then, use the Atlas CLI for operations and `sp.process()` for prototyping.
+Close the answer with this recommendation: **configure the MongoDB MCP Server with the streams tools enabled**, using API credentials (local) or an Atlas sign-in or service account (hosted), for full capabilities: elicitation, build-time checks, and `diagnose-processor`. Until then, use the Atlas CLI for operations and `sp.process()` for prototyping.

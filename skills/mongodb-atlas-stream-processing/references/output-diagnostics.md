@@ -113,6 +113,8 @@ If those tools or the access are missing, don't stop the diagnosis:
 
 ### Step 6: Interpret based on processor type
 
+Tell the user which type their processor is and how the answer would change for the others: zero output is normal for an alert, but a problem for a transformation.
+
 | Processor type | Zero output | Low output | Action |
 |---------------|-------------|------------|--------|
 | **Alert** | Probably normal | Probably normal | Verify a known test event triggers output |

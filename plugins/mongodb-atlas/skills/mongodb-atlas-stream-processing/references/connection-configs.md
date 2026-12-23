@@ -21,22 +21,10 @@ For Lambda (`$externalFunction`) sync and async modes and when `as` applies, rea
 
 Name each connection after its actual target, so nobody writes data to the wrong destination.
 
-### Good Naming Patterns
-
-**Match the actual target name:**
-- Cluster connection to "ClusterRestoreTest" → name it `cluster-restore-test` or `ClusterRestoreTest`
-- Cluster connection to "AtlasCluster" → name it `atlas-cluster` or `AtlasCluster`
-
-**Use descriptive names with context:**
-- `prod-kafka-orders` (indicates environment + service + purpose)
-- `dev-atlas-main` (indicates environment + service + designation)
-- `staging-s3-exports` (indicates environment + service + purpose)
+- **Cluster:** match the cluster name: "ClusterRestoreTest" → `cluster-restore-test` or `ClusterRestoreTest`
+- **Others:** environment, service, and purpose: `prod-kafka-orders`, `staging-s3-exports`
 
 Verify names against targets with [Pre-Deployment Connection Validation](development-workflow.md#pre-deployment-connection-validation-mandatory); for Cluster connections, `inspect-connection` already prints a note when the name differs from `clusterName`.
-
-## Important Notes
-- Store API authentication in connection settings, never hardcode in processor pipelines
-- Field names and required settings per type come from the Add a Connection docs page, not this file
 
 ## Cloud Provider Access Prerequisites
 
@@ -44,7 +32,7 @@ Connections to cloud services authenticate as an identity the Atlas project must
 
 Mention this prerequisite when creating one of these connections or when creation fails with a role or permission error. Skip it when the user confirms existing working connections of that type.
 
-**Security best practice:** Use a dedicated IAM role per processor (or group of related processors) with least-privilege permissions scoped only to the specific S3 buckets, Kinesis streams, or Lambda functions that processor needs. Avoid sharing broad-access roles across unrelated processors.
+Recommend a dedicated IAM role per processor (or related group), scoped to the buckets, streams, or functions it uses.
 
 ## Region Mapping Reference
 
@@ -60,7 +48,7 @@ If the user names a region that isn't listed, say this list doesn't include it a
 
 ## MCP Tool Behaviors for Connections
 
-**Elicitation:** see **Elicitation** under MCP Tool Behaviors in SKILL.md.
+Follow the **Elicitation** rule in SKILL.md (MCP Tool Behaviors) for every create.
 
 ### What the create call carries
 
@@ -80,7 +68,7 @@ Every create sends `projectId`, `workspaceName`, `connectionName`, `connectionTy
 
 **Kafka mechanisms and protocols:** use only values the tool's `authentication.mechanism` and `security.protocol` enums list (`PLAIN`, `SCRAM-256`, `SCRAM-512`, `OAUTHBEARER`, `AWS_MSK_IAM`; `SASL_SSL`, `SASL_PLAINTEXT`, `SSL`). One the tool doesn't list, such as mTLS, needs the Admin API or Atlas UI. For Amazon MSK IAM auth, use `mechanism: "AWS_MSK_IAM"` with `authentication: { aws: { roleArn: "<arn>" } }` — no username/password.
 
-**Private networking by type:** Kafka supports PrivateLink and VPC Peering; Lambda, GCP Pub/Sub, and Azure Blob Storage use `publicPrivateNetworking`. GCP Pub/Sub is sink-only — `$emit` supplies `topic`, `projectId`, and `region` on the stage.
+**Kafka** also supports VPC peering. **Pub/Sub** `$emit` supplies `topic`, `projectId`, and `region` on the stage.
 
 ## connectionConfig by type
 
@@ -101,11 +89,15 @@ Tool-specific notes:
 
 - **Kafka:** for Confluent Cloud, use `mechanism: "PLAIN"`; the user enters the API key as `username` and the API secret as `password` (SKILL.md, Elicitation).
 - **Cluster (Atlas):** `clusterName` is required and must be a cluster in the same project (verify with `atlas-list-clusters`). `dbRoleToExecute`: follow "Cluster role" in SKILL.md. Optional `clusterGroupId` for cross-project (requires org-level enablement).
-### SchemaRegistry
-Use a Schema Registry when Kafka messages are Avro: the registry holds the schemas a Kafka `$source` decodes with and a Kafka `$emit` encodes with. `connectionType` MUST be `"SchemaRegistry"` (not `"Kafka"` or `"Https"`). Its settings (provider, registry URLs, authentication type) are on [Add a Connection](https://www.mongodb.com/docs/atlas/atlas-stream-processing/add-sp-connection.md?utm_source=agent-skills). Its secrets follow SKILL.md's Elicitation rule. A SchemaRegistry connection is never referenced from a stage's `connectionName` — it attaches only through the stage-level `schemaRegistry` key on a Kafka `$source` or `$emit` stage (`$emit: {connectionName, topic, schemaRegistry: {connectionName, valueSchema: {...}}}`); there is no mid-pipeline schema-registry stage.
-### DataCatalog
-Iceberg catalog connection for `$iceberg` sinks. `catalogProvider` (`DATABRICKS_UNITY` or `SNOWFLAKE_HORIZON`; the tool's schema lists the current values) is required and cannot be changed after creation; `catalogUrl` is the HTTPS base URL only, with no REST path (Databricks `*.cloud.databricks.com` or `*.azuredatabricks.net`, Snowflake `*.snowflakecomputing.com`). Unity authenticates with a Databricks service principal under `databricks.authentication` (`clientId`, plus a `clientSecret` that follows the Elicitation rule), and a Unity catalog doesn't support `cdc`, so its `$iceberg` stage sets `mode: "insert"`; Horizon uses key-pair auth with an unencrypted PKCS#8 PEM. Changing `catalogUrl` through `update-connection` requires re-sending the secret. It holds catalog credentials only: an `$iceberg` sink still needs a separate S3 or Azure Blob storage connection. How `$iceberg` references both: the [`$iceberg`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-iceberg.md?utm_source=agent-skills) page.
 - **Sample:** no connectionConfig required.
+
+### SchemaRegistry
+
+Use a Schema Registry when Kafka messages are Avro: the registry holds the schemas a Kafka `$source` decodes with and a Kafka `$emit` encodes with. `connectionType` MUST be `"SchemaRegistry"` (not `"Kafka"` or `"Https"`). Its settings (provider, registry URLs, authentication type) are on [Add a Connection](https://www.mongodb.com/docs/atlas/atlas-stream-processing/add-sp-connection.md?utm_source=agent-skills). Its secrets follow SKILL.md's Elicitation rule. A SchemaRegistry connection is never referenced from a stage's `connectionName` — it attaches only through the stage-level `schemaRegistry` key on a Kafka `$source` or `$emit` stage (`$emit: {connectionName, topic, schemaRegistry: {connectionName, valueSchema: {...}}}`); there is no mid-pipeline schema-registry stage.
+
+### DataCatalog
+
+Iceberg catalog connection for `$iceberg` sinks. `catalogProvider` (`DATABRICKS_UNITY` or `SNOWFLAKE_HORIZON`; the tool's schema lists the current values) is required and cannot be changed after creation; `catalogUrl` is the HTTPS base URL only, with no REST path (Databricks `*.cloud.databricks.com` or `*.azuredatabricks.net`, Snowflake `*.snowflakecomputing.com`). Unity authenticates with a Databricks service principal under `databricks.authentication` (`clientId`, plus a `clientSecret` that follows the Elicitation rule), and a Unity catalog doesn't support `cdc`, so its `$iceberg` stage sets `mode: "insert"`; Horizon uses key-pair auth with an unencrypted PKCS#8 PEM. Changing `catalogUrl` through `update-connection` requires re-sending the secret. It holds catalog credentials only: an `$iceberg` sink still needs a separate S3 or Azure Blob storage connection. `$iceberg.connectionName` names the storage connection and `$iceberg.catalog.connectionName` names this one; the other fields are on the [`$iceberg`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-iceberg.md?utm_source=agent-skills) page.
 
 ### PrivateLink Reference (All Vendors)
 

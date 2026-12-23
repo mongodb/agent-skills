@@ -12,6 +12,7 @@ How to use it:
 - Every stage runs at `parallelism: 1` by default, at no extra cost. Raise it only on the I/O-bound stage that is the bottleneck.
 - Only values above 1 count. Compute the processor's cumulative parallelism with the docs formula, then take the smallest tier whose maximum covers it: that is the **minimum** tier. On a running processor, `stats.addedParallelism` reports the same number.
 - A user asking for `parallelism` on a stage that has none (`$https`, an async `$externalFunction`; a `$source` takes only `initialSync.parallelism`, which sizes the initial sync, not the pipeline) needs a bigger tier instead.
+- `$externalFunction` takes a `parallelism` above 1 only with `execution: "sync"`.
 - Parallelism alone does not size a pipeline. Check throughput and memory against the tier table before recommending SP2 or SP5 for anything other than testing.
 
 ### API Error for Parallelism Exceeded
