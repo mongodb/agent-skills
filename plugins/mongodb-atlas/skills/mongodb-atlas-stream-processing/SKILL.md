@@ -46,7 +46,7 @@ If the MongoDB MCP Server is not connected or the streams tools are missing, rea
 
 **Paging**: list actions return one page at a time. Before saying a resource doesn't exist or giving a count, get the remaining pages with `limit` or `pageNum`.
 
-**Response format**: `responseFormat` applies only to the list actions (`"concise"` default) and to `inspect-workspace` (`"detailed"` default). `inspect-connection`, `inspect-processor`, and `diagnose-processor` are always detailed: the field is ignored. Structured output is always concise, so read the text block for full configs.
+**Response format**: `responseFormat` applies only to the list actions (`"concise"` default) and to `inspect-workspace` (`"detailed"` default). `inspect-connection`, `inspect-processor`, and `diagnose-processor` ignore it. Full configs, totals, and health warnings are in the text block; if your client shows only the concise structured output, say so and use `inspect-processor` for the pipeline.
 
 **Naming the target**: discover, manage, and teardown actions name a processor or connection with `resourceName`, alongside `workspaceName` (a PrivateLink or peering teardown takes its ID as `resourceName`, with no workspace); build names a new one with `processorName` or `connectionName`.
 
@@ -64,7 +64,7 @@ The tool rejects **names** with dots, common in Kafka topic names.
 | Action | Notes |
 |--------|-------|
 | `start-processor` | Begins billing. Optional `tier` override (capped by the workspace `streamConfig.maxTierSize`), `resumeFromCheckpoint` (`false` drops all window state, so warn the user first), `autoscaling`. **If start returns an error**, run `inspect-processor` before reporting it as failed: a start that returned an error can still be proceeding server-side, so tell the user and offer `stop-processor` |
-| `stop-processor` | Stops billing. Retains state 45 days at no charge, then discards checkpoints; mention this for any stopped processor. On a STOPPED or CREATED processor it is a no-op, so it is safe to call before a modify |
+| `stop-processor` | Stops billing. Retains state 45 days at no charge, then discards checkpoints; mention this for any stopped processor. A no-op on a STOPPED or CREATED processor, so safe before a modify |
 | `modify-processor` | Works in any state **except** STARTED — CREATED, STOPPED, and FAILED are all modifiable. Change pipeline, DLQ, name, tier, or autoscaling. **Once a processor has run**, changing `$source` or a window's type or interval, or removing a window, needs `resumeFromCheckpoint: false` on the modify request; on a start it doesn't apply the change. First read [Checkpoint-incompatible changes](references/development-workflow.md#checkpoint-incompatible-changes) for what is lost, and for the `mongosh` step to use if this action can't send the flag. For any other rejection, fix what the error names and retry. Start once `inspect-processor` shows the new pipeline |
 | `update-workspace` | Change tier or region (`newTier` sets the default for new processors; resize an existing one with stop, then start with `tier` — the start resumes billing, so warn the user). A region change requires the workspace to have **zero processors**; warn that deleting discards checkpoints and window state, export the pipelines, and confirm before deleting |
 | `update-connection` | Update config. Rejected while a processor that isn't CREATED, STOPPED, or FAILED uses the connection, so stop those first (for example, to rotate credentials). Secrets follow the Elicitation rule. Networking, connection **type**, and **region** are immutable — delete and recreate. Before updating a DataCatalog connection, read its section in [references/connection-configs.md](references/connection-configs.md#datacatalog) for what can't change |
@@ -103,7 +103,7 @@ The tool rejects **names** with dots, common in Kafka topic names.
 
 **Engine facts:** ASP supports `$$ROOT` for the whole document (`$$CURRENT` aliases it until a stage rebinds it, so prefer `$$ROOT`). `$$NOW`, `$$CLUSTER_TIME`, and `$$USER_ROLES` are unavailable (`$$NOW` substitute: [`{"$currentDate": {}}`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-currentdate/?utm_source=agent-skills) for processing time, `{"$meta": "stream.source.ts"}` or a payload field for event time). There is no `$search` stage, so `$$SEARCH_META` evaluates to missing rather than throwing. `$where` and `$accumulator` are rejected. `$function` may be flag-gated; if rejected, use another expression or ask MongoDB support. `$createUUID` is available: `{"eventId": {"$createUUID": {}}}`.
 
-**Sources and sinks** (a cache of the linked pages; if a build or modify call rejects one of these fields, or the page says otherwise, the page wins): HTTPS is not a `$source`; the Https connection powers [`$https`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-https.md?utm_source=agent-skills), which **enriches documents mid-pipeline** (response stored via `as`) and can also be the terminal sink; Kafka sources need `topic` and Kafka sinks use `$emit`; in Atlas, `$merge` writes regular collections and `$emit` only time-series ones; Lambda uses [`$externalFunction`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-externalfunction.md?utm_source=agent-skills), and an async `$externalFunction` omits `as`; [`$validate`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-validate.md?utm_source=agent-skills) supports only `"discard"` or `"dlq"`. Sharp edges: Kinesis (connection type `AWSKinesisDataStreams`) [`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md?utm_source=agent-skills) uses `stream` plus `config.consumerARN` (an Enhanced Fan-Out consumer registered before creation) and [`$emit`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-emit.md?utm_source=agent-skills) needs `partitionKey`; a windowed pipeline's source needs an idle timeout (`partitionIdleTimeout` for Kafka, `shardIdleTimeout` for Kinesis, e.g. `{"size": 30, "unit": "second"}`), or an idle partition or shard holds every window open; S3 `$emit` uses `path`, not `prefix`; change-stream `$source` takes `config.fullDocument: "updateLookup"` for full documents.
+**Sources and sinks** (a cache of the linked pages; if a build or modify call rejects one of these fields, or the page says otherwise, the page wins): HTTPS is not a `$source`; the Https connection powers [`$https`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-https.md?utm_source=agent-skills), which **enriches documents mid-pipeline** (response stored via `as`) and can also be the terminal sink; Kafka sources need `topic` and Kafka sinks use `$emit`; in Atlas, `$merge` writes regular collections and `$emit` only time-series ones; Lambda uses [`$externalFunction`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-externalfunction.md?utm_source=agent-skills), and an async `$externalFunction` omits `as`; [`$validate`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-validate.md?utm_source=agent-skills) supports only `"discard"` or `"dlq"`. Sharp edges: Kinesis (connection type `AWSKinesisDataStreams`) [`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md?utm_source=agent-skills) uses `stream` plus `config.consumerARN` (an Enhanced Fan-Out consumer registered before creation) and [`$emit`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-emit.md?utm_source=agent-skills) needs `partitionKey`; a windowed pipeline's source needs an idle timeout (`partitionIdleTimeout` for Kafka, `shardIdleTimeout` for Kinesis, e.g. `{"size": 30, "unit": "second"}`), or an idle partition or shard holds every window open; S3 `$emit` uses `path`, not `prefix`; change-stream `$source` takes `config.fullDocument: "updateLookup"` for full documents; omit `coll` to watch the database, or `db` too for the cluster, even if a tool description asks for both.
 
 Confirm AWS IAM roles are registered through Atlas Cloud Provider Access before creating connections. Before creating a SchemaRegistry or DataCatalog connection, read [references/connection-configs.md](references/connection-configs.md) for its fields and how a stage references it.
 
@@ -113,7 +113,7 @@ Confirm AWS IAM roles are registered through Atlas Cloud Provider Access before 
 - **Create** each connection as soon as its type and workspace are settled. Send `projectId`, `workspaceName`, `connectionName`, `connectionType`, any non-secret value the user already gave, and what the form can't collect: DataCatalog's `catalogProvider`, and private networking if the user wants it (`networking` or `publicPrivateNetworking`, by type; it can't be added later). Per-type details: [references/connection-configs.md](references/connection-configs.md#what-the-create-call-carries).
 - **Ask in chat** only for what no form collects (pipeline fields, the user's own choices).
 - **No prompt** (the tool doesn't say it elicits, as with `update-connection`; a missing-field error; or the user saw none): ask in chat only for non-secret fields, and have the user enter secrets in the Atlas UI or a client that supports elicitation.
-- **Verify** with `inspect-connection`: you see only the redacted result, so read its text block for what landed, and ask the user about anything else the prompt collected.
+- **Verify** with `inspect-connection`; secrets are redacted.
 - **HTTPS auth headers:** if the form doesn't ask for them, create the connection without them, and have the user add them in the Atlas UI.
 
 **Cluster role:** `dbRoleToExecute` sets what a Cluster connection can read and write, and the user chooses it. If they named a role, pass it: `{role: "<role-name>", type: "CUSTOM"}` for a project custom role, `type: "BUILT_IN"` for a built-in. If they didn't, check the field's description in the `atlas-streams-build` schema. When it says the tool asks for the role, leave the field out and let the form collect it. When it names a default, or you can't see the schema or a prompt, ask in chat before creating: an omitted role can then become read/write on every database. Recommend a [custom role](https://www.mongodb.com/docs/atlas/security-add-mongodb-roles/?utm_source=agent-skills) with `read` on the source database and `write` on the sink. For a processor that only reads this cluster, `readAnyDatabase` also works; say that it covers every database. Then check with `inspect-connection` that the connection shows the role they chose.
@@ -125,7 +125,7 @@ Confirm AWS IAM roles are registered through Atlas Cloud Provider Access before 
 
 **DLQ:** If any stage's effective `onError` is `"dlq"` (`$https` and `$externalFunction` default to it), include the `dlq: {connectionName, db, coll}` block without asking; a DLQ described only in prose drops those documents. Otherwise add one when the user asks, and for a production processor offer one in prose (without one, failing documents are dropped) and include the block only after the user accepts.
 
-On create, autoscaling is passed in processor `options`; on modify, omission preserves it and `{enabled: false}` disables it.
+Autoscaling: on modify, omission preserves it and `{enabled: false}` disables it.
 
 ## Core Workflows
 
@@ -136,15 +136,15 @@ On create, autoscaling is passed in processor `options`; on modify, omission pre
 4. Settle stages and fields with the docs lookup above; for a non-trivial processor, read [references/pipeline-patterns.md](references/pipeline-patterns.md) and start from an ASP_example pipeline
 5. Build the `processor`, then `start-processor` after the user confirms
 
-**Incremental development:** add one stage type at a time, following [references/development-workflow.md](references/development-workflow.md).
+**Incremental development:** add one stage at a time, per [references/development-workflow.md](references/development-workflow.md).
 
 **Debug a failing processor:**
-1. `diagnose-processor` first, after finding the project and workspace if the user didn't name them.
-2. Identify the likely cause from evidence; if inconclusive, say what evidence is needed.
-3. Use [references/output-diagnostics.md](references/output-diagnostics.md) to interpret symptoms, then give ordered fix or evidence-gathering steps.
+1. `diagnose-processor` first, after finding the project and workspace if not named.
+2. Identify the likely cause from evidence; if inconclusive, say what's needed.
+3. Interpret symptoms with [references/output-diagnostics.md](references/output-diagnostics.md), then give ordered steps.
 
 ### Chained processors (multi-sink pattern)
-**A pipeline has exactly one terminal sink** (`$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction`), and no stage can follow it. When users ask for several destinations or a fan-out (e.g., "write to Atlas and emit to Kafka"), say so and propose chained processors; read [references/pipeline-patterns.md](references/pipeline-patterns.md) to choose the intermediate destination.
+**A pipeline has exactly one terminal sink** (`$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction`), and no stage can follow it. For several destinations or a fan-out, say so and propose chained processors; read [references/pipeline-patterns.md](references/pipeline-patterns.md) to choose the intermediate destination.
 
 ## Tiers & Billing
 
@@ -152,7 +152,7 @@ Atlas **enforces** the minimum tier the engine reports for a pipeline, on start 
 
 ## Safety Rules
 
-- `atlas-streams-teardown` and `atlas-streams-manage` require user confirmation. An explicit "start X" in the user's message is not the confirmation: state what the action will do (for a start, that billing begins), show the exact call you would make (tool, action or resource, and arguments), and get an explicit go-ahead in chat first, even when the server also asks. A build with `autoStart: true` starts billing, so it needs the same go-ahead
+- `atlas-streams-teardown` and `atlas-streams-manage` require user confirmation. An explicit "start X" in the user's message is not the confirmation: state what the action will do (for a start, that billing begins), show the exact call you would make (tool, action or resource, and arguments), and get an explicit go-ahead in chat first, even when the server also asks. A build with `autoStart: true` starts billing, so it needs the same go-ahead. "User did not confirm" means the server's prompt was declined or missed: ask before retrying
 - **Before creating any processor**, read "Pre-Deployment Connection Validation" in [references/development-workflow.md](references/development-workflow.md#pre-deployment-connection-validation-mandatory), run `list-connections`, and `inspect-connection` each one. Show the summary, then create without asking; wait for a go-ahead only if a check raised a warning, the sink collection already holds data, or `autoStart` is true
 - Processors can't move between workspaces: recreate them
 - Keep credentials in connection settings, never in pipelines
@@ -163,11 +163,11 @@ Atlas **enforces** the minimum tier the engine reports for a pipeline, on start 
 
 | File | Read when... |
 |------|-------------|
-| [`references/pipeline-patterns.md`](references/pipeline-patterns.md) | Building or modifying processor pipelines |
+| [`references/pipeline-patterns.md`](references/pipeline-patterns.md) | Building or modifying pipelines, including Atlas-to-Atlas sync and audits |
 | [`references/connection-configs.md`](references/connection-configs.md) | Creating connections |
 | [`references/development-workflow.md`](references/development-workflow.md) | Creating a processor (connection validation, pre-deploy checklist), changing `$source` or a window on a processor that has run, or looking up a tool or startup error |
 | [`references/output-diagnostics.md`](references/output-diagnostics.md) | Processor output is zero, low, or wrong |
 | [`references/sizing-and-parallelism.md`](references/sizing-and-parallelism.md) | Choosing tiers, tuning parallelism, or optimizing cost |
 | [`references/mcp-troubleshooting.md`](references/mcp-troubleshooting.md) | The MCP server isn't connected or the streams tools are missing |
 
-For queries on ordinary MongoDB collections, use the `mongodb-natural-language-querying` skill.
+For ordinary MongoDB queries, use the `mongodb-natural-language-querying` skill.

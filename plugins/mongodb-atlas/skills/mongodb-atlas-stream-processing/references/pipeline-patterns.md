@@ -42,7 +42,48 @@ Kafka sensor readings, averaged per device each minute, back out to a second Kaf
 
 ## Source Patterns
 
-Choose the source by where the data lives: a change stream on an Atlas collection, a Kafka topic, a Kinesis stream, or inline `documents` for a test with no external setup (whether a **deployed** processor accepts an inline source depends on your Atlas deployment, so confirm before promoting past `sp.process()`). Fields and options for each (change-stream `config`, Kafka `config`, Kinesis start positions) are on [`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md?utm_source=agent-skills).
+Choose the source by where the data lives: a change stream on an Atlas collection, database (omit `coll`), or cluster (omit `db` too), a Kafka topic, a Kinesis stream, or inline `documents` for a test with no external setup (whether a **deployed** processor accepts an inline source depends on your Atlas deployment, so confirm before promoting past `sp.process()`). Fields and options for each (change-stream `config`, Kafka `config`, Kinesis start positions) are on [`$source`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-source.md?utm_source=agent-skills).
+
+## Atlas-to-Atlas Patterns
+
+### Replica that follows deletes
+
+A delete event has no `fullDocument`: take `_id` from `documentKey`, and choose the `$merge` action from the operation type. `$meta` still works after `$replaceRoot`; `$operationType` doesn't.
+
+Three stages: `$source` with `initialSync: {"enable": true}` and `config.fullDocument`, then `$replaceRoot`, then `$merge`. With `isDelete` standing for `{"$eq": [{"$meta": "stream.source.operationType"}, "delete"]}` (write the expression out each time):
+
+| Field | Value |
+|-------|-------|
+| `$replaceRoot.newRoot` | `{"$cond": [isDelete, "$documentKey", "$fullDocument"]}` |
+| `$merge.whenMatched` | `{"$cond": [isDelete, "delete", "replace"]}` |
+| `$merge.whenNotMatched` | `{"$cond": [isDelete, "discard", "insert"]}` |
+
+`initialSync` copies the documents already there; without it, only later changes arrive. It can't be combined with a window. The conditional actions are on the [`$merge`](https://www.mongodb.com/docs/atlas/atlas-stream-processing/sp-agg-merge.md?utm_source=agent-skills) page.
+
+### Every collection in a database
+
+One processor covers the whole database: `into.coll: {"$meta": "stream.source.ns.coll"}` with a fixed `into.db`. Choose the source by what the user wants, and say which one you chose:
+- **Ongoing changes, including new collections:** `db` with no `coll`. Documents already there aren't copied.
+- **Existing documents too:** list the collections in `coll` (an array) with `initialSync`. The list is fixed at start, and the tier limits how many ([multi-collection initial sync](https://www.mongodb.com/docs/atlas/atlas-stream-processing/multi-collection-initial-sync.md?utm_source=agent-skills)).
+
+Handle deletes as above, or filter them out and say so.
+
+### Two-way sync
+
+Use two processors, one per direction. Each stamps its writes with an origin field (`syncOrigin: "a"`) and starts with a `$match` that drops events the other one wrote. Before deploying, tell the user:
+- An edit made on one side to a document the sync wrote still carries the stamp, so the filter drops it. Fix it by having the application set or clear the origin field on every write; otherwise it is a limitation.
+- Edits to the same document on both sides at once conflict, and the last write wins.
+- Create both processors stopped, and start them only once both filters are in place.
+
+### Audit trail with old and new values
+
+Set `config.fullDocumentBeforeChange` (`"whenAvailable"`, or `"required"` to fail the processor when a pre-image is missing). Tell the user that the MCP server can't enable pre-images, so they must run `collMod` with `changeStreamPreAndPostImages` on the source collection in mongosh first; earlier writes have no pre-image. In each record, keep `operationType`, take the changed fields and new values from `updateDescription.updatedFields` and the removed ones from `updateDescription.removedFields` (not from comparing whole documents), and look up their old values in `fullDocumentBeforeChange`. Build `_id` from `documentKey._id` and `clusterTime`, so a replay overwrites its own record.
+
+### Running count per key
+
+A running total needs no window. Filter to inserts, shape each event as `{"_id": <key>, "count": 1}` (with the key as `_id`, `$merge` needs no extra unique index), then add to what is stored: `whenMatched: [{"$set": {"count": {"$add": ["$count", "$$new.count"]}}}]` (`$$new` is the incoming document) and `whenNotMatched: "insert"`.
+
+Processing is [at-least-once](https://www.mongodb.com/docs/atlas/atlas-stream-processing/limitations.md?utm_source=agent-skills), so a replay can count an event twice. Store the last `clusterTime` per key and add only when the new one is later (inserts from one transaction can share a `clusterTime`), or call the count approximate.
 
 ## Sink Patterns
 

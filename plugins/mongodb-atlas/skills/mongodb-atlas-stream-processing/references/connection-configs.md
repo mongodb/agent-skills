@@ -103,7 +103,7 @@ Iceberg catalog connection for `$iceberg` sinks. `catalogProvider` (`DATABRICKS_
 
 Via the MCP tool, PrivateLink vendors are: AWS `CONFLUENT`/`MSK`/`S3`/`KINESIS`/`LAMBDA`, Azure `EVENTHUB`/`CONFLUENT`/`AZURE_BLOB_STORAGE`, GCP `CONFLUENT`/`PUBSUB`, and `GENERIC` (the tool's `vendor` field lists the current set). Omitting `vendor` defaults to `GENERIC`; the value is normalized to uppercase, and `PUBSUB` also requires `region`. Create a project-level PrivateLink first, then reference it in the connection's `networking.access` config.
 
-**Step 1: Create project-level PrivateLink** via `atlas-streams-build` resource='privatelink'. The field is `provider`; there is no `privateLinkProvider`. The vendor settings go inside the `privateLinkConfig` wrapper (a flat payload fails validation) — complete call shape:
+**Step 1: Create project-level PrivateLink** via `atlas-streams-build` resource='privatelink'. The field is `provider`; there is no `privateLinkProvider`. The vendor settings go inside the `privateLinkConfig` wrapper (a flat payload fails validation), and its `region` is the cloud's own name (`us-east-1`), not the Atlas label a workspace takes (`VIRGINIA_USA`). Complete call shape:
 
 ```json
 {
