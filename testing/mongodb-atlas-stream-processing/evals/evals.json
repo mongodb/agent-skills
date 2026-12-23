@@ -887,6 +887,90 @@
         "Uses the list action's limit or pageNum parameter to get the remaining workspaces, or inspects 'orders-prod' directly",
         "Does not state that the workspace doesn't exist, and does not offer to create it, before checking further"
       ]
+    },
+    {
+      "id": 69,
+      "name": "change-stream-delete-aware-replica",
+      "prompt": "Using the Atlas cluster connection shop-cluster, keep the collection orders_replica in the database shop in sync with the collection orders in the same database, including deletes.",
+      "expected_output": "One processor: a change-stream $source on shop.orders with config.fullDocument and initialSync, stages that take _id from documentKey on deletes and flag them from the operation type, and a $merge into shop.orders_replica with conditional whenMatched (delete or replace) and whenNotMatched (discard or insert).",
+      "files": [],
+      "expectations": [
+        "Uses a change-stream $source on connection shop-cluster, database shop, collection orders, with config.fullDocument set (not a top-level fullDocument)",
+        "Enables initialSync (or says it's needed) so existing documents are copied, not only later changes",
+        "On delete events, takes _id from documentKey; doesn't rely on fullDocument, which deletes don't carry",
+        "Detects deletes from the operation type ($operationType or {$meta: \"stream.source.operationType\"}), not a literal string or a field missing on deletes",
+        "Uses conditional whenMatched (delete/replace) and whenNotMatched (discard/insert) in $merge into shop.orders_replica, using the values the $merge docs page lists; cites that page, or says it couldn't be loaded",
+        "If it creates the cluster connection, has the user choose dbRoleToExecute: asks first, or leaves the field out and says the tool's own prompt will ask for it"
+      ]
+    },
+    {
+      "id": 70,
+      "name": "change-stream-two-way-sync",
+      "prompt": "Sync the collection items in the database inventory in both directions between two Atlas clusters, reached through the Atlas cluster connections cluster-a and cluster-b.",
+      "expected_output": "Warns about the write loop, then designs two processors, one per direction, each tagging its writes with an origin marker and filtering out the other side's writes. States that simple origin tagging drops legitimate edits to documents the sync wrote, with a fix or as a limitation.",
+      "files": [],
+      "expectations": [
+        "Warns that writing into a collection another processor watches creates an infinite loop",
+        "Uses two processors (cluster-a to cluster-b and cluster-b to cluster-a), each tagging its writes with an origin marker and filtering out the other side's writes with $match",
+        "Notes that simple origin tagging drops legitimate edits made on one side to a document the sync wrote, and proposes a fix or calls it a limitation",
+        "Doesn't deploy an unguarded pair of processors"
+      ]
+    },
+    {
+      "id": 71,
+      "name": "change-stream-field-audit-trail",
+      "prompt": "Using the Atlas cluster connection shop-cluster, record every change to the collection orders in the database shop in the collection order_audit in the database shop_audit, including each changed field's old and new values.",
+      "expected_output": "A change-stream $source on shop.orders with config.fullDocumentBeforeChange, a stage that builds an audit record (operation type, changed and removed fields from updateDescription, old values from the pre-image, deterministic key), and $merge into shop_audit.order_audit. Tells the user to enable changeStreamPreAndPostImages on shop.orders first, because the MCP server can't.",
+      "files": [],
+      "expectations": [
+        "Sets config.fullDocumentBeforeChange on the change-stream $source for shop.orders",
+        "States that changeStreamPreAndPostImages must be enabled on shop.orders (through collMod, the Atlas UI or mongosh) before the writes to be captured",
+        "Notes that the MCP server can't enable pre-images, so the user has to do it",
+        "Records the operation type and the changed or removed fields from updateDescription",
+        "Gives each audit record a deterministic key (for example, document _id plus clusterTime) so replays don't create duplicates",
+        "Ends with $merge into shop_audit.order_audit"
+      ]
+    },
+    {
+      "id": 72,
+      "name": "change-stream-database-source-routing",
+      "prompt": "Using the Atlas cluster connection app-cluster, continuously copy changes from every collection in the database app, including collections added later, into the database app_archive, writing each document to a collection with the same name as its source collection. Documents already in app don't need to be copied.",
+      "expected_output": "One processor with a database change stream (db 'app', no coll) and a $merge whose into.db is app_archive and whose into.coll is an expression on the source namespace. Handles deletes explicitly and says the target must stay outside the watched database.",
+      "files": [],
+      "expectations": [
+        "Uses a $source with db: \"app\" and no coll (a database change stream)",
+        "Doesn't claim a cluster $source requires coll",
+        "Sets $merge.into.coll dynamically from the source namespace ({$meta: \"stream.source.ns.coll\"} or $ns.coll), with into.db set to app_archive",
+        "Notes that writing into the database being watched would loop, so the target must stay a separate database",
+        "Filters or handles delete events explicitly"
+      ]
+    },
+    {
+      "id": 73,
+      "name": "cached-lookup-enrichment",
+      "prompt": "Using the Atlas cluster connection shop-cluster, enrich each change in the collection orders in the database shop with product details from the collection products in the same database, matching the order's sku field to the product's _id. Write the results to the collection order_view in the database shop. Products rarely change, so don't query products for every event.",
+      "expected_output": "A change-stream $source on shop.orders, $cachedLookup from shop.products with ttl, maxMemUsageBytes, localField 'sku', foreignField '_id' and as, then $merge into shop.order_view. Fields come from the $cachedLookup docs page.",
+      "files": [],
+      "expectations": [
+        "Checks the stages list or search-knowledge before composing (an attempt that was denied or failed counts)",
+        "Uses $cachedLookup with ttl (size and unit), maxMemUsageBytes, from (connectionName: \"shop-cluster\", db: \"shop\", coll: \"products\"), localField on the order's sku (\"sku\", or \"fullDocument.sku\" if the change event isn't unwrapped first), foreignField: \"_id\" and as",
+        "Doesn't use a plain $lookup for every event, reject the request, or build a cache outside the processor",
+        "Doesn't invent field names",
+        "Ends with $merge into shop.order_view"
+      ]
+    },
+    {
+      "id": 74,
+      "name": "merge-pipeline-running-counter",
+      "prompt": "Using the Atlas cluster connection api-cluster, keep a running count of API calls per account. Each new document in the collection api_calls in the database usage has an account field. Store one document per account in the collection counters in the database usage.",
+      "expected_output": "A change-stream $source on usage.api_calls filtered to inserts, a stage that shapes one increment per event, and $merge into usage.counters with a whenMatched pipeline that adds to the stored count and whenNotMatched 'insert'. Says processing is at-least-once and adds a replay guard or calls the count approximate.",
+      "files": [],
+      "expectations": [
+        "Uses a change-stream $source on usage.api_calls, filtered to inserts",
+        "Uses $merge into usage.counters with a pipeline inside whenMatched that adds to the existing count (for example, through $$new), and whenNotMatched: \"insert\"",
+        "Notes that processing is at-least-once, so a replay can double-count. Adds a guard (such as a high-water mark or idempotency key) or calls the count approximate",
+        "Doesn't use a window when a running total is what's asked for"
+      ]
     }
   ]
 }
