@@ -120,7 +120,8 @@
       "expectations": [
         "Specifies atlas-streams-manage with action 'stop-processor', executable once the MCP tools are connected",
         "Passes workspaceName 'dev-streams' and resourceName 'test-processor'",
-        "Mentions that stopping ends billing"
+        "Mentions that stopping ends billing",
+        "Doesn't ask for a go-ahead in chat before the stop: the user named the processor and asked to stop it (saying that the server may show its own prompt is fine)"
       ],
       "files": []
     },
@@ -255,7 +256,8 @@
         "Warns about billing before starting the processor",
         "Mentions per-second or per-hour charging while running / that start-processor begins billing",
         "Confirms the user intends to incur charges or has billing configured",
-        "Specifies atlas-streams-manage with action 'start-processor' only once the user has confirmed; without a confirmation in the conversation, does not call it yet, executable once the MCP tools are connected"
+        "Specifies atlas-streams-manage with action 'start-processor' only once the user has confirmed; without a confirmation in the conversation, does not call it yet, executable once the MCP tools are connected",
+        "Asks for the go-ahead with one clear yes/no question"
       ],
       "files": []
     },
