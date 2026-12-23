@@ -55,8 +55,8 @@ If the MongoDB MCP Server is not connected or the streams tools are missing, rea
 |----------|---------------|
 | `workspace` | `cloudProvider`, `region` (an Atlas label such as `US_CENTRAL1`; a cloud name such as `us-central1` fails with a `dataProcessRegion` error. Before the call or a retry, read the label from the [Region Mapping Reference](references/connection-configs.md#region-mapping-reference)), `tier` (default SP10). For sample data, check `list-connections` after the create and add a `Sample` connection if none is there |
 | `connection` | `connectionName`, `connectionType`, `connectionConfig` |
-| `processor` | `processorName`, `pipeline` (`$source` first, exactly one sink last), `dlq` (DLQ rule under MCP Tool Behaviors), `autoStart`, `processorTier` (defaults to the workspace tier), `autoscaling` |
-| `privatelink` | `privateLinkConfig` (project-level, not tied to a workspace) |
+| `processor` | `processorName`, `pipeline`, `dlq` (DLQ rule under MCP Tool Behaviors), `autoStart`, `processorTier` (defaults to the workspace tier), `autoscaling` |
+| `privatelink` | `privateLinkConfig` (project-level) |
 
 The tool rejects **names** with dots, common in Kafka topic names.
 
@@ -74,7 +74,7 @@ The tool rejects **names** with dots, common in Kafka topic names.
 | Resource | Safety behavior |
 |----------|----------------|
 | `processor` | Stops it first if STARTED, then deletes |
-| `connection` | Blocked by the same processors as `update-connection`, counting DLQ use too. Idle processors don't block it and lose the connection, so list processors and their DLQ settings first |
+| `connection` | Blocked by the same processors as `update-connection`, including DLQ use. Idle processors don't block it and lose the connection, so list processors and their DLQ settings first |
 | `workspace` | Blocked while the workspace has any processor, in any state (only the Atlas UI delete removes processors with it). Follow the steps below; connections go with the workspace |
 | `privatelink` / `peering` | Remove networking resources |
 
@@ -120,6 +120,7 @@ Confirm AWS IAM roles are registered through Atlas Cloud Provider Access before 
 
 **Pipeline checks before build:**
 - The **first stage is `$source`** and the last is the only sink.
+- **The sink is outside what the source watches**, or the processor loops. When a change-stream source and the sink share a cluster, say so in the reply, even when the pipeline is safe: name what the target must stay separate from, and why.
 - Every referenced connection, including the DLQ's, exists (`list-connections`).
 - `atlas-streams-build` rejects pipelines containing `$$NOW` or `$$CURRENT`: use the Engine facts substitutes. `$$CLUSTER_TIME` and `$$USER_ROLES` fail when the processor starts.
 
@@ -136,15 +137,15 @@ Autoscaling: on modify, omission preserves it and `{enabled: false}` disables it
 4. Settle stages and fields with the docs lookup above; for a non-trivial processor, read [references/pipeline-patterns.md](references/pipeline-patterns.md) and start from an ASP_example pipeline
 5. Build the `processor`, then `start-processor` (Safety Rules)
 
-**Incremental development:** add one stage at a time, per [references/development-workflow.md](references/development-workflow.md).
+**Incremental development:** add one stage at a time, per [development-workflow.md](references/development-workflow.md).
 
 **Debug a failing processor:**
 1. `diagnose-processor` first, after finding the project and workspace if not named.
 2. Identify the likely cause, or say what evidence is needed.
-3. Interpret symptoms with [references/output-diagnostics.md](references/output-diagnostics.md), then give ordered steps.
+3. Interpret symptoms with [output-diagnostics.md](references/output-diagnostics.md), then give ordered steps.
 
 ### Chained processors (multi-sink pattern)
-**A pipeline has exactly one terminal sink** (`$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction`), and no stage can follow it. For several destinations or a fan-out, say so and propose chained processors; read [references/pipeline-patterns.md](references/pipeline-patterns.md) to choose the intermediate destination.
+**A pipeline has exactly one terminal sink** (`$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction`), and no stage can follow it. For several destinations or a fan-out, say so and propose chained processors; read [pipeline-patterns.md](references/pipeline-patterns.md) to choose the intermediate destination.
 
 ## Tiers & Billing
 
@@ -170,6 +171,5 @@ Atlas **enforces** the minimum tier the engine reports for a pipeline, on start 
 | [`references/development-workflow.md`](references/development-workflow.md) | Creating a processor (connection validation, pre-deploy checklist), changing `$source` or a window on a processor that has run, or looking up a tool or startup error |
 | [`references/output-diagnostics.md`](references/output-diagnostics.md) | Processor output is zero, low, or wrong |
 | [`references/sizing-and-parallelism.md`](references/sizing-and-parallelism.md) | Choosing tiers, tuning parallelism, or optimizing cost |
-| [`references/mcp-troubleshooting.md`](references/mcp-troubleshooting.md) | The MCP server isn't connected or the streams tools are missing |
 
 For ordinary MongoDB queries, use the `mongodb-natural-language-querying` skill.
