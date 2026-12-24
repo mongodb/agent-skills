@@ -26,7 +26,7 @@ The user, service account, or MCP configuration needs the `Project Stream Proces
 
 **No MCP server or streams tools:** read the same file for connection checks and the Atlas CLI and mongosh fallbacks.
 
-**Defaults over questions.** When a create request omits a name or a field you can derive, pick a sensible default (a purpose-based name, region near the data, SP10, `test` as the database), state each choice, and proceed. Ask only for what can't be undone or changed in place: deletions, starting billing, overwriting existing data, private networking, and a Cluster connection's role. When composing without the tools, write the call with placeholders (`<project-id>`) rather than blocking on them.
+**Defaults over questions.** When a create request omits a name or a field you can derive, pick a sensible default (a purpose-based name, region near the data, SP10, `test` as the database), state each choice, and proceed. Ask only for what can't be undone or changed in place: deletions, starting billing the user didn't ask for, overwriting existing data, private networking, and a Cluster connection's role. When composing without the tools, write the call with placeholders (`<project-id>`) rather than blocking on them.
 
 ## Tool Selection Matrix
 
@@ -151,8 +151,8 @@ Atlas **enforces** the minimum tier the engine reports for a pipeline, on start 
 
 ## Safety Rules
 
-- **Go-ahead:** get one yes in chat before an `atlas-streams-manage` or `atlas-streams-teardown` call, or a build with `autoStart: true` (it starts billing). "Start X" is not that yes. Say what the action does, show the exact call, and end with the question: "Starting `orders-sync` begins billing. Start it now? (yes/no)". That yes covers every step the question named
-- **Exception:** when the user asks to stop a processor they named, call `stop-processor` without asking. A stop you suggest needs a yes
+- **Go-ahead:** get one yes in chat before an `atlas-streams-manage` or `atlas-streams-teardown` call, or a build with `autoStart: true` (it starts billing). Say what the action does, show the exact call, and end with the question: "Starting `orders-sync` begins billing. Start it now? (yes/no)". That yes covers every step the question named
+- **Exception:** when the user asks to start or stop a processor they named, call it without asking: the request is the yes, and for a start the server's prompt, if shown, carries the billing warning. After a start, say it's billing and how to stop it. A start or stop you suggest needs a yes
 - **Server prompt:** tell the user the server may also ask. "User did not confirm" means it was declined or missed: ask before retrying
 - **Before creating any processor**, read "Pre-Deployment Connection Validation" in [development-workflow.md](references/development-workflow.md#pre-deployment-connection-validation-mandatory), run `list-connections`, and `inspect-connection` each one. Show the summary, then create without asking; wait for a go-ahead only if a check raised a warning or the sink already holds data
 - Processors can't move between workspaces: recreate them

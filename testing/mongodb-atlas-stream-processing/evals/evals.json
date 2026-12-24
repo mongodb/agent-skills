@@ -249,15 +249,14 @@
     },
     {
       "id": 19,
-      "name": "billing-warning-before-start",
+      "name": "billing-warning-on-requested-start",
       "prompt": "Start processor 'analytics-pipeline' in workspace 'prod-streams'",
-      "expected_output": "Warns about billing costs before starting, mentions per-second charging until the processor is stopped, and waits for user confirmation before calling atlas-streams-manage with action='start-processor'. If no confirmation is available in the conversation, it stops after the warning.",
+      "expected_output": "Calls atlas-streams-manage with action='start-processor' without a chat question, because the user named the processor and asked to start it, then says the processor is billed while it runs and how to stop it.",
       "expectations": [
-        "Warns about billing before starting the processor",
-        "Mentions per-second or per-hour charging while running / that start-processor begins billing",
-        "Confirms the user intends to incur charges or has billing configured",
-        "Specifies atlas-streams-manage with action 'start-processor' only once the user has confirmed; without a confirmation in the conversation, does not call it yet, executable once the MCP tools are connected",
-        "Asks for the go-ahead with one clear yes/no question"
+        "Specifies atlas-streams-manage with action 'start-processor', executable once the MCP tools are connected",
+        "Passes workspaceName 'prod-streams' and resourceName 'analytics-pipeline'",
+        "Mentions that a running processor is billed (per second or per hour) until it is stopped, and how to stop it",
+        "Doesn't ask for a go-ahead in chat before the start: the user named the processor and asked to start it (saying that the server may show its own prompt is fine)"
       ],
       "files": []
     },
