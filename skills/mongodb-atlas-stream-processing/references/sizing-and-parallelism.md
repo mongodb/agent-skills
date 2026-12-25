@@ -66,6 +66,15 @@ Stopping, not deleting, is how to pause cost. When a design adds private network
 3. Check stats: `atlas-streams-discover` → `inspect-processor` (its raw stats include `stats.stateSize`, the bytes of window state)
 4. Window state can't exceed 80% of the tier's RAM: once `stats.stateSize` passes 70% at peak, restart the processor on a higher tier. A stateless pipeline holds little or no window state, so a low `stateSize` is not evidence of over-provisioning
 
+### Right-sizing check
+
+Use this when asked whether a processor is right-sized, and before suggesting any tier change for a running one.
+
+1. Gather the evidence: the tier and `stats.stateSize` from `inspect-processor`, that tier's RAM from the Tier Selection Guide, and whether the processor has run through a representative period (Phase 2). A few test documents or one off-peak reading is not one.
+2. **Right-sized** means: at peak it keeps up with the source (its input grows as fast as events arrive, and any backlog, such as Kafka consumer lag, isn't growing), `stats.stateSize` stays under 70% of RAM, and the next tier down would break one of those or fall below the pipeline's minimum tier.
+3. Without peak evidence, the answer is "can't tell yet". Say what to measure (input against the source's rate at peak, and `stats.stateSize` at peak) and over what period. Don't recommend a smaller tier, not even a tentative one.
+4. With peak evidence, recommend the next tier down only if it passes step 2, and never below the minimum tier. Recommend a higher tier if `stats.stateSize` passes 70% or the processor falls behind at peak.
+
 ### Phase 3: Optimization
 
 If traffic varies or the user doesn't want to tune by hand, offer [vertical autoscaling](https://www.mongodb.com/docs/atlas/atlas-stream-processing/autoscaling.md?utm_source=agent-skills): set `autoscaling` with a `minTier` at or above the pipeline's minimum tier and a `maxTier` (without one, Atlas uses the workspace's `maxTierSize`, and the processor won't start if that's unset).
@@ -75,7 +84,7 @@ To [scale manually](https://www.mongodb.com/docs/atlas/atlas-stream-processing/t
 1. Stop processor: `atlas-streams-manage` → `stop-processor`
 2. Restart with adjusted tier: `atlas-streams-manage` → `start-processor` with `tier` override
 3. Monitor for another representative period
-4. Stop when the processor is right-sized: at peak it keeps up with the source, `stats.stateSize` stays under 70% of RAM, and the next tier down would break one of those or fall below the minimum tier
+4. Stop when the processor passes the Right-sizing check above
 
 ### Cost Optimization: Time-of-Day Strategy
 

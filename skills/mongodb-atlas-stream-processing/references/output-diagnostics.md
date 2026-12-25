@@ -94,10 +94,11 @@ Steps 4 and 5 read collections with the MongoDB `count` and `find` tools. Connec
 
 #### Without database access
 
-If those tools or the access are missing, don't stop the diagnosis:
-- **DLQ:** take the DLQ count from the `diagnose-processor` or `inspect-processor` stats. Ask the user to open the DLQ collection in the Atlas UI and share `operatorName` and `errInfo` from a few recent documents.
-- **Output:** compare the input and output counts in the same stats, and ask the user whether recent documents are in the output collection.
-- Say which checks you couldn't run.
+Access is missing when `count` or `find` isn't in your tool list, the connect call fails, or a read returns an authorization error. Try the connect once; don't retry it, and don't ask for a connection string or database password in chat. Then keep diagnosing:
+- **DLQ count:** take it from the `diagnose-processor` or `inspect-processor` stats. If it's zero and not growing, rejected documents aren't the cause: go to Step 6.
+- **DLQ contents:** read the DLQ namespace from the processor's `dlq` setting (`inspect-processor`). Give the user a query to run in the Atlas UI's Data Explorer or in mongosh: filter `{"processorName": "<processor>"}`, sort `{"dlqTime": -1}`, limit 5, showing `operatorName` and `errInfo`. Ask them to paste the results.
+- **Output:** compare the input and output counts in the same stats. For the newest output documents, give the same kind of query on the `$merge` target, sorted `{"_id": -1}`.
+- Say which checks you couldn't run. State, stats, and the operational logs don't need database access.
 
 ### Step 4: Check DLQ
 

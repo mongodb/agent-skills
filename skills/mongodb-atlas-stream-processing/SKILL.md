@@ -147,7 +147,7 @@ Autoscaling: on modify, omission preserves it and `{enabled: false}` disables it
 
 ## Tiers & Billing
 
-Atlas **enforces** the minimum tier the engine reports for a pipeline, on start and on modify (including the autoscaling `minTier`). `$function` and `$sessionWindow` pipelines are best sized at **SP30**. **There is no free tier**. A 402 (Payment Required) means the organization has no payment method: don't retry; the user adds one ([Set Payment Method](https://www.mongodb.com/docs/atlas/billing/?utm_source=agent-skills#set-payment-method)). If a workspace already exists, offer `sp.process()` in mongosh to prototype there without deploying a processor. Before recommending a tier or quoting a price, read [sizing-and-parallelism.md](references/sizing-and-parallelism.md).
+Atlas **enforces** the minimum tier the engine reports for a pipeline, on start and on modify (including the autoscaling `minTier`). `$function` and `$sessionWindow` pipelines are best sized at **SP30**. **There is no free tier**. A 402 (Payment Required) means the organization has no payment method: don't retry; the user adds one ([Set Payment Method](https://www.mongodb.com/docs/atlas/billing/?utm_source=agent-skills#set-payment-method)). If a workspace already exists, offer `sp.process()` in mongosh to prototype there without deploying a processor. Before recommending a tier, judging right-sizing, or quoting a price, read [sizing-and-parallelism.md](references/sizing-and-parallelism.md).
 
 ## Safety Rules
 
