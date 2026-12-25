@@ -132,6 +132,7 @@ After the run above, three changes landed: the HTTPS auth-header line defers to 
 - `$iceberg`'s SP10 minimum (30) and `$cachedLookup` (73) pass with those facts only on the live pages, and cases 69 to 74 all pass.
 - After the rerun, two repeated loop warnings came out of `pipeline-patterns.md`; SKILL.md keeps the rule.
 - Also after the rerun, the prerequisites and read-only lines in SKILL.md now name the hosted server's sign-in, MCP configurations, and read-only settings. No eval case covers the hosted server.
+- Later still, `references/sizing-and-parallelism.md` gained a right-sizing check and `references/output-diagnostics.md` a fuller path for diagnosing without database access. Cases 12, 40, and 53 still pass with the skill (1 run each).
 
 ## Live and manual verification
 
@@ -139,7 +140,8 @@ Separately, with a live MongoDB MCP Server (mongodb-js/mongodb-mcp-server#1810 o
 
 - **Cases 69–74 headless:** 6 of 6 passed, and the API accepted every processor these runs created.
 - **Four recorded Claude Code sessions:** a requested start or stop runs without a chat question, and a declined server prompt isn't retried. A database-wide `$source` routed two collections live. Kafka credentials go through the server's form. A Cluster connection leaves the role to the form. A `$source` change sends `resumeFromCheckpoint: false`, and a `$match`-only change doesn't. A read-only server gets the Atlas CLI fallback.
-- **Known gap:** asked whether a processor was right-sized, the agent recommended a smaller tier without the peak and `stateSize` checks in `references/sizing-and-parallelism.md`.
+- **Right-sizing, headless (3 runs):** asked whether a stopped SP10 processor with 2 input documents was right-sized, every run read `references/sizing-and-parallelism.md`, answered that it can't tell yet, named the peak and `stateSize` checks, and recommended no smaller tier. Before the right-sizing check was added, a recorded session recommended a smaller tier.
+- **No database access, headless (3 runs):** with every database tool disabled on the server, asked what's in a processor's DLQ, every run took the DLQ count (0) from the processor's stats, noticed that no DLQ is configured, said it couldn't read collections, and gave a query to run. None asked for a connection string or password. This processor had no DLQ, so the runs didn't exercise reading a real DLQ namespace.
 
 ## Review-skill scores
 
