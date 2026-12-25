@@ -87,6 +87,7 @@ Ask the user what the processor does, or inspect the pipeline:
 ### Step 3: Check operational logs
 
 - When the `diagnose-processor` report has no error text, it is in the [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/?utm_source=agent-skills#stream-processing-logs). They contain runtime errors: Kafka producer/consumer failures, schema serialization issues, OOM events, connection timeouts
+- **Getting the logs:** use a streams tool only if its description says it returns logs. If none does, say so, run `diagnose-processor` anyway (or write out the call with the workspace and processor names), and have the user download the logs: in the Atlas UI, the workspace's ellipsis menu on the Stream Processing page, then **Download Logs** ([steps](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/?utm_source=agent-skills#stream-processing-logs)), or with the Admin API's [Download Operational Logs](https://www.mongodb.com/docs/api/doc/atlas-admin-api-v2/operation/operation-downloadgroupstreamoperationallogs?utm_source=agent-skills) endpoint and their own credentials. New log lines take up to five minutes to appear.
 
 ### Before Steps 4 and 5: database access
 

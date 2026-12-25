@@ -39,7 +39,7 @@ The user, service account, or MCP configuration needs the `Project Stream Proces
 | `inspect-connection` | State, config |
 | `list-processors` | Processors in a workspace |
 | `inspect-processor` | State, pipeline, config |
-| `diagnose-processor` | Health report: state, stats, and connection states. A missing health warning doesn't mean healthy: compare the input, output, and DLQ counts yourself. It carries no error text (if one does, use it): errors are in the [operational logs](https://www.mongodb.com/docs/atlas/atlas-stream-processing/monitoring/?utm_source=agent-skills#stream-processing-logs), and per-document ones in the DLQ collection (read `operatorName` and `errInfo`, not whole documents: [output-diagnostics.md](references/output-diagnostics.md), Step 4). |
+| `diagnose-processor` | Health report: state, stats, and connection states. A missing health warning doesn't mean healthy: compare the input, output, and DLQ counts yourself. It carries no error text (if one does, use it). For errors or logs, read [output-diagnostics.md](references/output-diagnostics.md) Steps 3–4: where they are, and how the user gets logs no tool returns. |
 | `get-networking` | Project-level PrivateLink endpoints. Pass `cloudProvider` and `region` together to get Atlas account details for PrivateLink setup. **It does not list VPC peerings** unless its description says so; accept or reject them with `manage`, and remove them with `teardown` |
 
 **Paging**: list actions return one page at a time. Before saying a resource doesn't exist or giving a count, get the remaining pages with `limit` or `pageNum`.
@@ -108,9 +108,9 @@ Confirm AWS IAM roles are registered through Atlas Cloud Provider Access before 
 ## MCP Tool Behaviors
 
 **Elicitation:** Never ask for, or put in a call, a secret (passwords, keys, tokens, auth headers). When a tool's description says it collects missing fields through elicitation, as `atlas-streams-build` does for connections, its form collects them, secrets included, so don't ask for them in chat: asking first suppresses the form.
-- **Create** each connection as soon as its type and workspace are settled. Send `projectId`, `workspaceName`, `connectionName`, `connectionType`, any non-secret value the user already gave, and what the form can't collect: DataCatalog's `catalogProvider`, and private networking if the user wants it (`networking` or `publicPrivateNetworking`, by type; it can't be added later). Per-type details: [connection-configs.md](references/connection-configs.md#what-the-create-call-carries).
+- **Create** each connection as soon as its type and workspace are settled. Send `projectId`, `workspaceName`, `connectionName`, `connectionType`, any non-secret value the user already gave, and what the form can't collect: DataCatalog's `catalogProvider`, and private networking if the user wants it (`networking` or `publicPrivateNetworking`, by type; it can't be added later). Before a Cluster, DataCatalog, Https, or privately networked create, read [What the create call carries](references/connection-configs.md#what-the-create-call-carries).
 - **Ask in chat** only for what no form collects (pipeline fields, the user's own choices).
-- **No prompt** (the tool doesn't say it elicits, as with `update-connection`; a missing-field error; or the user saw none): ask in chat only for non-secret fields, and have the user enter secrets in the Atlas UI or a client that supports elicitation.
+- **No prompt** (the tool doesn't say it elicits, as with `update-connection`; a missing-field error; or the user saw none): ask in chat only for non-secret fields, and have the user enter secrets in the Atlas UI or a client that supports elicitation, then offer `inspect-connection` to confirm the change.
 - **Verify** with `inspect-connection`; secrets are redacted.
 - **HTTPS auth headers:** if the form doesn't ask for them, create the connection without them, and have the user add them in the Atlas UI.
 
@@ -122,7 +122,7 @@ Confirm AWS IAM roles are registered through Atlas Cloud Provider Access before 
 - Every referenced connection, including the DLQ's, exists (`list-connections`).
 - `atlas-streams-build` rejects pipelines containing `$$NOW` or `$$CURRENT`: use the Engine facts substitutes. `$$CLUSTER_TIME` and `$$USER_ROLES` fail when the processor starts.
 
-**DLQ:** If a stage's effective `onError` or a `$validate`'s `validationAction` is `"dlq"` (`$https` and `$externalFunction` default to it), include the `dlq: {connectionName, db, coll}` block without asking; describing one only in prose drops those documents. Otherwise add one when asked, and offer one for a production processor (without it, failing documents are dropped), adding it once the user accepts.
+**DLQ:** If a stage's effective `onError` or a `$validate`'s `validationAction` is `"dlq"` (`$https` and `$externalFunction` default to it), include the `dlq: {connectionName, db, coll}` block without asking; describing one only in prose drops those documents. Otherwise add one when asked, and offer one for a production processor (without it, failing documents are dropped), adding it only once the user accepts.
 
 Autoscaling: on modify, omission preserves it and `{enabled: false}` disables it.
 
@@ -137,7 +137,7 @@ Autoscaling: on modify, omission preserves it and `{enabled: false}` disables it
 
 **Incremental development:** add one stage at a time, per [development-workflow.md](references/development-workflow.md).
 
-**Debug a failing processor:**
+**Debug a failing processor, or a request for its logs:**
 1. `diagnose-processor` first, after finding the project and workspace if not named.
 2. Identify the likely cause, or say what evidence is needed.
 3. Interpret symptoms with [output-diagnostics.md](references/output-diagnostics.md), then give ordered steps.
