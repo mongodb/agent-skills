@@ -93,7 +93,9 @@ The tool rejects **names** with dots, common in Kafka topic names.
 
 **"Unsupported" needs the stage lists.** Only the stages or operators list page above, or a field's own page, can show that something is unsupported. A 404, a failed fetch, or a page or reference file that doesn't mention it cannot. Check the stages list before answering "can stream processing do X?" or proposing a workaround outside the processor.
 
-**Without the MCP server**, still finish the design or diagnosis plan, and write out the exact tool call to run once it's connected, with the names the user gave. Show a pipeline whole, `$source` through sink, with placeholders for stages you haven't seen.
+**Without the MCP server**, still finish the design or diagnosis plan, and write out the exact tool call to run once it's connected, with the names the user gave.
+
+**Show each pipeline whole**, `$source` through sink, proposed or created, with placeholders for stages you haven't seen.
 
 ## Pipeline Rules & Warnings
 
