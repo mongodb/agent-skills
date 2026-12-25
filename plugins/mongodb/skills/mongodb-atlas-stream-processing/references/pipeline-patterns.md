@@ -71,19 +71,22 @@ Handle deletes as above, or filter them out and say so.
 ### Two-way sync
 
 Use two processors, one per direction. Each stamps its writes with an origin field (`syncOrigin: "a"`) and starts with a `$match` that drops events the other one wrote. Before deploying, tell the user:
+- Without the filter, each processor's writes reach the other's source and loop between the clusters forever.
 - An edit made on one side to a document the sync wrote still carries the stamp, so the filter drops it. Fix it by having the application set or clear the origin field on every write; otherwise it is a limitation.
-- Edits to the same document on both sides at once conflict, and the last write wins.
+- Edits to the same document on both sides at once can cross in flight and leave the two copies different, with no error. To keep the newer edit, have the application set a timestamp on every write and give `$merge` a `whenMatched` pipeline that keeps whichever document has the later one; otherwise it is a limitation.
 - Create both processors stopped, and start them only once both filters are in place.
 
 ### Audit trail with old and new values
 
-Set `config.fullDocumentBeforeChange` (`"whenAvailable"`, or `"required"` to fail the processor when a pre-image is missing). Tell the user that the MCP server can't enable pre-images, so they must run `collMod` with `changeStreamPreAndPostImages` on the source collection in mongosh first; earlier writes have no pre-image. In each record, keep `operationType`, take the changed fields and new values from `updateDescription.updatedFields` and the removed ones from `updateDescription.removedFields` (not from comparing whole documents), and look up their old values in `fullDocumentBeforeChange`. Build `_id` from `documentKey._id` and `clusterTime`, so a replay overwrites its own record.
+Set `config.fullDocumentBeforeChange` (`"whenAvailable"`, or `"required"` to fail the processor when a pre-image is missing). Pre-images must be enabled on the source collection first, and the MCP server can't do it. Tell the user to run `collMod` with `changeStreamPreAndPostImages: {enabled: true}` on that one collection in mongosh, connected to the source cluster as a database user whose role allows `collMod` on that database (such as `dbAdmin`), or to ask whoever administers the cluster. Earlier writes have no pre-image.
+
+In each record, keep `operationType`. For an update, take the changed fields and new values from `updateDescription.updatedFields` and the removed ones from `updateDescription.removedFields` (not from comparing whole documents), and look up their old values in `fullDocumentBeforeChange`. Inserts, replaces, and deletes have no `updateDescription`: keep `fullDocument` for an insert, both `fullDocument` and `fullDocumentBeforeChange` for a replace, and `fullDocumentBeforeChange` for a delete. Keep the change event's own `_id` (its resume token) as the record's `_id`, and tell the user why: it is unique per event, even within one transaction, and the same on replay, so a replay overwrites its own record instead of adding a duplicate.
 
 ### Running count per key
 
 A running total needs no window. Filter to inserts, shape each event as `{"_id": <key>, "count": 1}` (with the key as `_id`, `$merge` needs no extra unique index), then add to what is stored: `whenMatched: [{"$set": {"count": {"$add": ["$count", "$$new.count"]}}}]` (`$$new` is the incoming document) and `whenNotMatched: "insert"`.
 
-Processing is [at-least-once](https://www.mongodb.com/docs/atlas/atlas-stream-processing/limitations.md?utm_source=agent-skills), so a replay can count an event twice. Store the last `clusterTime` per key and add only when the new one is later (inserts from one transaction can share a `clusterTime`), or call the count approximate.
+Processing is [at-least-once](https://www.mongodb.com/docs/atlas/atlas-stream-processing/limitations.md?utm_source=agent-skills), so a replay can count an event twice. Store the last `clusterTime` per key and add only when the new one is later. Inserts from one transaction share a `clusterTime`, so this guard counts only the first of them for a key; if one transaction can insert several documents for the same key, call the count approximate instead.
 
 ## Sink Patterns
 

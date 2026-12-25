@@ -928,7 +928,7 @@
         "States that changeStreamPreAndPostImages must be enabled on shop.orders (through collMod, the Atlas UI or mongosh) before the writes to be captured",
         "Notes that the MCP server can't enable pre-images, so the user has to do it",
         "Records the operation type and the changed or removed fields from updateDescription",
-        "Gives each audit record a deterministic key (for example, document _id plus clusterTime) so replays don't create duplicates",
+        "Gives each audit record a deterministic key (for example, the change event's _id, its resume token) so replays don't create duplicates",
         "Ends with $merge into shop_audit.order_audit"
       ]
     },
