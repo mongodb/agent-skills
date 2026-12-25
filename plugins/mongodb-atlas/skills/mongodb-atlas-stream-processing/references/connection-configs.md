@@ -36,6 +36,8 @@ Recommend a dedicated IAM role per processor (or related group), scoped to the b
 
 ## Region Mapping Reference
 
+These labels are only for the workspace `region`. A PrivateLink endpoint's `privateLinkConfig.region` takes the cloud provider's own name instead (`us-east-1`, `eastus2`, `us-central1`), so don't reuse one for the other.
+
 Workspace `region` labels accepted by the API, by provider:
 
 - **AWS** (city labels): `VIRGINIA_USA` us-east-1, `OHIO_USA` us-east-2, `OREGON_USA` us-west-2, `MONTREAL_CAN` ca-central-1, `SAOPAULO_BRA` sa-east-1, `DUBLIN_IRL` eu-west-1, `LONDON_GBR` eu-west-2, `PARIS_FRA` eu-west-3, `FRANKFURT_DEU` eu-central-1, `MUMBAI_IND` ap-south-1, `SINGAPORE_SGP` ap-southeast-1, `SYDNEY_AUS` ap-southeast-2, `TOKYO_JPN` ap-northeast-1, `SEOUL_KOR` ap-northeast-2
