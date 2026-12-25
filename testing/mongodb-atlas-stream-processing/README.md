@@ -44,7 +44,7 @@ This test suite validates that the skill correctly handles Atlas Stream Processi
 
 ### Pipeline Variables (Tests 27-28)
 - `$$ROOT` is valid and can be used in `$addFields`, `$group`, or `$replaceRoot`
-- `$$NOW` remains unavailable; use a timestamp field from the source document instead
+- `$$NOW` remains unavailable; use `$currentDate` for processing time or a source timestamp field for event time
 
 ## Key Assertions Tested
 
@@ -54,31 +54,31 @@ Each eval validates that the skill:
 2. **Sequences operations correctly** - E.g., validates connections before creating processors, stops before modifying
 3. **Includes safety checks** - Warns about billing, confirms destructive actions, validates inputs
 4. **Provides actionable guidance** - Root cause identification, specific fix steps, proper field names
-5. **References authoritative sources** - Calls `search-knowledge`, mentions ASP_example repo
+5. **Settles stage syntax against authoritative sources** - cites the fetched docs page (or names the answer unverified)
 
 ## Expected Behaviors
 
 ### Pre-Deployment Validation
 - Always list and inspect connections before creating processors
 - Validate connection names match intended targets
-- Present connection summary to user for confirmation
+- Present a connection summary; wait for confirmation only when a check raises a warning
 
 ### Pipeline Construction
-- Start with `$source`, end with `$merge`/`$emit`
-- Include DLQ configuration for production processors
+- Start with `$source`, end with exactly one sink: `$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction`
+- Include a `dlq` block when a stage's effective `onError` is `"dlq"`, a `$validate` has `validationAction: "dlq"`, or the user asks; for other production processors, offer one in prose
 - Add `partitionIdleTimeout` for windowed Kafka pipelines
 - Use `onError: "dlq"` for `$https` and `$externalFunction` stages
 
 ### Debugging Workflow
-1. Call `diagnose-processor` first
-2. Retrieve operational logs
+1. Call `diagnose-processor` first (after finding the project and workspace)
+2. Point the user to the operational logs
 3. Identify specific root cause
 4. Provide ordered fix steps
 
 ### Billing Awareness
 - Warn before starting any processor
 - Mention per-second charging
-- Offer `sp.process()` as free alternative
+- Offer `sp.process()` for prototyping
 - Never retry on 402 errors
 
 ## Running the Tests

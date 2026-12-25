@@ -1,7 +1,7 @@
 {
   "eval_id": 13,
   "eval_name": "create-https-enrichment",
-  "prompt": "Build a processor that reads from Kafka 'transactions', enriches with an external API call, and writes to 'enriched.transactions'",
+  "prompt": "Build a processor that reads from Kafka 'transactions', enriches with an external API call, and writes to the Atlas collection 'enriched.transactions'",
   "assertions": [
     {
       "name": "pipeline_starts_with_source",
@@ -62,7 +62,7 @@
         "connectionName": "<https-connection>",
         "path": "/api/enrich",
         "method": "POST",
-        "body": "<request-body>",
+        "payload": "<inner-pipeline>",
         "as": "<field-name>",
         "onError": "dlq"
       }

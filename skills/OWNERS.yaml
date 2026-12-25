@@ -36,7 +36,7 @@ skills:
   - name: mongodb-atlas-stream-processing
     dris:
       - laurazhukas
-    last_reviewed: 2026-03-24
+    last_reviewed: 2026-12-24
     review_cadence_days: 90
 
   - name: mongodb-connection
