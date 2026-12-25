@@ -95,7 +95,7 @@ Steps 4 and 5 read collections with the MongoDB `count` and `find` tools. Connec
 #### Without database access
 
 Access is missing when `count` or `find` isn't in your tool list, the connect call fails, or a read returns an authorization error. Try the connect once; don't retry it, and don't ask for a connection string or database password in chat. Then keep diagnosing:
-- **DLQ count:** take it from the `diagnose-processor` or `inspect-processor` stats. If it's zero and not growing, rejected documents aren't the cause: go to Step 6.
+- **DLQ count:** take it from the `diagnose-processor` or `inspect-processor` stats. Zero rules out rejected documents only if the processor has a `dlq` setting and every failure route leads to it: each effective `onError` and each `$validate`'s `validationAction` is `"dlq"`. Otherwise failing documents are dropped without being counted (`$validate` discards by default), so compare the input and output counts instead. If the count is zero, not growing, and all of that holds, go to Step 6.
 - **DLQ contents:** read the DLQ namespace from the processor's `dlq` setting (`inspect-processor`). Give the user a query to run in the Atlas UI's Data Explorer or in mongosh: filter `{"processorName": "<processor>"}`, sort `{"dlqTime": -1}`, limit 5, showing `operatorName` and `errInfo`. Ask them to paste the results.
 - **Output:** compare the input and output counts in the same stats. For the newest output documents, give the same kind of query on the `$merge` target, sorted `{"_id": -1}`.
 - Say which checks you couldn't run. State, stats, and the operational logs don't need database access.

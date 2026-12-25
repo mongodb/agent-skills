@@ -65,7 +65,7 @@ Each eval validates that the skill:
 
 ### Pipeline Construction
 - Start with `$source`, end with exactly one sink: `$merge`, `$emit`, `$iceberg`, `$https`, or `$externalFunction`
-- Include a `dlq` block when a stage's effective `onError` is `"dlq"` or the user asks; for other production processors, offer one in prose
+- Include a `dlq` block when a stage's effective `onError` is `"dlq"`, a `$validate` has `validationAction: "dlq"`, or the user asks; for other production processors, offer one in prose
 - Add `partitionIdleTimeout` for windowed Kafka pipelines
 - Use `onError: "dlq"` for `$https` and `$externalFunction` stages
 
